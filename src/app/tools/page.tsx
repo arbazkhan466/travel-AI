@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
-import { ArrowRightLeft, Bot, Camera, Loader2 } from 'lucide-react';
+import { ArrowRightLeft, Bot, Camera, Loader2, Send } from 'lucide-react';
 import { getHealthAndFirstAidSuggestions, HealthAndFirstAidSuggestionsOutput } from '@/ai/flows/get-health-and-first-aid-suggestions';
 
 export default function ToolsPage() {
@@ -40,11 +40,12 @@ export default function ToolsPage() {
       <p className="text-muted-foreground">Essential tools for a seamless journey.</p>
       
       <Tabs defaultValue="converter" className="w-full mt-4">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="converter">Currency Converter</TabsTrigger>
           <TabsTrigger value="translator">Translator</TabsTrigger>
           <TabsTrigger value="health">Health Assist</TabsTrigger>
           <TabsTrigger value="ar">AR Navigation</TabsTrigger>
+          <TabsTrigger value="personal-ai">Personal AI</TabsTrigger>
         </TabsList>
 
         <TabsContent value="converter">
@@ -189,6 +190,38 @@ export default function ToolsPage() {
                     <p className="max-w-xs text-muted-foreground">Point your device's camera at your surroundings to start augmented reality navigation.</p>
                     <Button size="lg">Launch AR Navigation</Button>
                 </CardContent>
+            </Card>
+        </TabsContent>
+
+        <TabsContent value="personal-ai">
+            <Card className="h-[600px] flex flex-col">
+                <CardHeader>
+                    <CardTitle className="font-headline flex items-center gap-2">
+                        <Bot /> Your Personal AI Companion
+                    </CardTitle>
+                    <CardDescription>Chat about anything! Ask for travel advice, random facts, or just say hello.</CardDescription>
+                </CardHeader>
+                <CardContent className="flex-grow overflow-y-auto space-y-4">
+                  {/* Chat messages will go here */}
+                   <div className="flex items-start gap-3">
+                        <div className="p-3 rounded-lg bg-muted">
+                            <p className="text-sm">Hello! How can I help you plan your next adventure today?</p>
+                        </div>
+                   </div>
+                   <div className="flex items-start gap-3 justify-end">
+                        <div className="p-3 rounded-lg bg-primary text-primary-foreground">
+                            <p className="text-sm">Tell me a fun fact about Japan.</p>
+                        </div>
+                   </div>
+                </CardContent>
+                <CardFooter className="border-t pt-6">
+                    <div className="relative w-full">
+                        <Textarea placeholder="Type your message..." className="pr-16" />
+                        <Button size="icon" className="absolute right-2 top-1/2 -translate-y-1/2">
+                            <Send className="h-5 w-5" />
+                        </Button>
+                    </div>
+                </CardFooter>
             </Card>
         </TabsContent>
 

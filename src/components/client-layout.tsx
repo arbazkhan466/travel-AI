@@ -6,11 +6,9 @@ import { Button } from './ui/button';
 import { Sheet, SheetContent, SheetTrigger } from './ui/sheet';
 import {
   Bell,
-  Home,
   Menu,
-  MessageCircle,
+  Mic,
   Search,
-  Users,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -23,7 +21,6 @@ import {
 import { Input } from './ui/input';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Logo } from './icons';
 import {
   SidebarProvider
 } from "@/components/ui/sidebar"
@@ -69,13 +66,13 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                     placeholder="Search..."
                     className="w-full appearance-none bg-background pl-8 shadow-none md:w-2/3 lg:w-1/3"
                   />
+                  <Button variant="ghost" size="icon" className="absolute right-0 top-0 h-full rounded-l-none">
+                    <Mic className="h-4 w-4" />
+                    <span className="sr-only">Voice Assistant</span>
+                  </Button>
                 </div>
               </form>
             </div>
-            <Button variant="ghost" size="icon" className="rounded-full">
-                <MessageCircle className="h-5 w-5" />
-                <span className="sr-only">AI Voice Control</span>
-            </Button>
             <Button variant="ghost" size="icon" className="rounded-full">
               <Bell className="h-5 w-5" />
               <span className="sr-only">Toggle notifications</span>

@@ -14,12 +14,15 @@ import {
   HeartPulse,
   Camera,
   Shield,
+  Users,
+  Home,
+  Ticket,
+  Bot,
 } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { Logo } from './icons';
 import { Button } from './ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 
 interface MainSidebarProps {
   isMobile?: boolean;
@@ -35,6 +38,9 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
     { href: '/explore', label: 'Explore', icon: Compass },
     { href: '/challenges', label: 'Challenges', icon: Star },
     { href: '/profile', label: 'Profile', icon: User },
+    { href: '/friends', label: 'Friends', icon: Users },
+    { href: '/family', label: 'Family', icon: Home },
+    { href: '/bookings', label: 'Bookings', icon: Ticket },
   ];
 
   const toolItems = [
@@ -42,6 +48,7 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
     { href: '/tools?tab=translator', label: 'Translator', icon: Languages },
     { href: '/tools?tab=health', label: 'Health Assist', icon: HeartPulse },
     { href: '/tools?tab=ar', label: 'AR Navigation', icon: Camera },
+    { href: '/tools?tab=personal-ai', label: 'Personal AI', icon: Bot },
   ];
 
   const NavLink = ({ href, label, icon: Icon }: { href: string; label: string; icon: React.ElementType }) => (
@@ -65,6 +72,12 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
           <span className="">RoamAI</span>
         </Link>
       </div>
+      <div className='p-4'>
+        <Button size="sm" className="w-full bg-red-600 hover:bg-red-700 text-white">
+          <Shield className="mr-2 h-4 w-4" />
+          Dynamic SOS
+        </Button>
+      </div>
       <div className="flex-1">
         <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
           <h3 className="px-3 py-2 text-xs font-semibold text-muted-foreground/80 tracking-wider">MENU</h3>
@@ -76,12 +89,6 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
             <NavLink key={item.href} {...item} />
           ))}
         </nav>
-      </div>
-      <div className="mt-auto p-4">
-        <Button size="sm" className="w-full bg-red-600 hover:bg-red-700 text-white">
-          <Shield className="mr-2 h-4 w-4" />
-          Dynamic SOS
-        </Button>
       </div>
     </div>
   );
