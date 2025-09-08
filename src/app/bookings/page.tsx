@@ -2,7 +2,7 @@
 'use client'
 
 import { useState } from "react";
-import { Plane, Hotel, Car, Train, Bus, Bike, Utensils, Ticket, Sailboat, Package, MountainSnow, Search, Calendar, User, MapPin } from 'lucide-react';
+import { Plane, Hotel, Car, Train, Bus, Bike, Utensils, Ticket, Sailboat, Package, MountainSnow, Search, Calendar, User, MapPin, TramFront } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -19,6 +19,7 @@ const bookingCategories = [
   { name: 'Cars', icon: Car, content: 'cars' },
   { name: 'Trains', icon: Train, content: 'trains' },
   { name: 'Buses', icon: Bus, content: 'buses' },
+  { name: 'Metro', icon: TramFront, content: 'metro' },
   { name: 'Bikes', icon: Bike, content: 'bikes' },
   { name: 'Restaurants', icon: Utensils, content: 'restaurants' },
   { name: 'Activities', icon: MountainSnow, content: 'activities' },
@@ -69,7 +70,7 @@ export default function BookingsPage() {
         <Card className="bg-white/5 border-white/10 backdrop-blur-sm shadow-2xl">
           <CardContent className="p-4 md:p-6">
             <Tabs defaultValue="flights" className="w-full">
-              <TabsList className="grid w-full grid-cols-3 md:grid-cols-5 lg:grid-cols-9 bg-transparent p-0">
+              <TabsList className="grid w-full grid-cols-3 md:grid-cols-5 lg:grid-cols-10 bg-transparent p-0">
                 {bookingCategories.map(({ name, icon: Icon, content }) => (
                   <TabsTrigger key={content} value={content} className="flex-col h-16 gap-1 text-white/70 data-[state=active]:bg-white/10 data-[state=active]:text-white data-[state=active]:shadow-inner rounded-md">
                     <Icon className="h-5 w-5" />
@@ -111,6 +112,27 @@ export default function BookingsPage() {
                          <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2"><Label>Pickup Date</Label><DatePicker /></div>
                             <div className="space-y-2"><Label>Dropoff Date</Label><DatePicker /></div>
+                        </div>
+                    </SearchForm>
+                </TabsContent>
+                 <TabsContent value="metro">
+                     <SearchForm>
+                        <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2"><Label>From Station</Label><Input placeholder="e.g. Central Station" className="bg-white/10 border-white/20" /></div>
+                            <div className="space-y-2"><Label>To Station</Label><Input placeholder="e.g. Museum Station" className="bg-white/10 border-white/20" /></div>
+                        </div>
+                         <div className="grid md:grid-cols-2 gap-4">
+                            <div className="space-y-2"><Label>Date</Label><DatePicker /></div>
+                            <div className="space-y-2">
+                                <Label>Class</Label>
+                                <Select>
+                                    <SelectTrigger className="bg-white/10 border-white/20"><SelectValue placeholder="Select class" /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="standard">Standard</SelectItem>
+                                        <SelectItem value="premium">Premium</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
                         </div>
                     </SearchForm>
                 </TabsContent>

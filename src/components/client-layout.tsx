@@ -1,3 +1,4 @@
+
 'use client';
 
 import { usePathname } from 'next/navigation';
@@ -9,6 +10,10 @@ import {
   Menu,
   Mic,
   Search,
+  Plane,
+  BadgeCheck,
+  AlertTriangle,
+  Award,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -24,6 +29,27 @@ import Link from 'next/link';
 import {
   SidebarProvider
 } from "@/components/ui/sidebar"
+
+const notifications = [
+    {
+      icon: BadgeCheck,
+      color: "text-green-500",
+      title: "Booking Confirmed!",
+      description: "Your flight to Paris (CDG) is confirmed for Dec 10.",
+    },
+    {
+      icon: AlertTriangle,
+      color: "text-yellow-500",
+      title: "Flight Delayed",
+      description: "Your flight to Tokyo (HND) is delayed by 30 minutes.",
+    },
+    {
+      icon: Award,
+      color: "text-blue-500",
+      title: "New Challenge!",
+      description: "You've unlocked the 'Culinary Explorer' challenge in Rome.",
+    },
+];
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -73,10 +99,34 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 </div>
               </form>
             </div>
-            <Button variant="ghost" size="icon" className="rounded-full">
-              <Bell className="h-5 w-5" />
-              <span className="sr-only">Toggle notifications</span>
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="icon" className="rounded-full relative">
+                  <Bell className="h-5 w-5" />
+                  <span className="sr-only">Toggle notifications</span>
+                   <span className="absolute top-1 right-1 flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+                  </span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-80">
+                <DropdownMenuLabel>Notifications</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {notifications.map((item, index) => {
+                    const Icon = item.icon;
+                    return (
+                        <DropdownMenuItem key={index} className="flex items-start gap-3">
+                           <Icon className={`${item.color} h-5 w-5 mt-1`} />
+                           <div>
+                                <p className="font-semibold">{item.title}</p>
+                                <p className="text-xs text-muted-foreground">{item.description}</p>
+                           </div>
+                        </DropdownMenuItem>
+                    )
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="secondary" size="icon" className="rounded-full">
