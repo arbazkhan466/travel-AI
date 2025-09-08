@@ -1,0 +1,53 @@
+'use server';
+/**
+ * @fileOverview An AI agent for generating interactive travel plans.
+ *
+ * - generateInteractiveTravelPlan - A function that generates a day-wise interactive travel plan.
+ * - GenerateInteractiveTravelPlanInput - The input type for the generateInteractiveTravelPlan function.
+ * - GenerateInteractiveTravelPlanOutput - The return type for the generateInteractiveTravelPlan function.
+ */
+
+import {ai} from '@/ai/genkit';
+import {z} from 'genkit';
+
+const GenerateInteractiveTravelPlanInputSchema = z.object({
+  destination: z.string().describe('The destination for the travel plan.'),
+  duration: z.number().describe('The duration of the trip in days.'),
+  interests: z.string().describe('The interests of the traveler.'),
+  budget: z.string().describe('The budget for the trip.'),
+});
+export type GenerateInteractiveTravelPlanInput = z.infer<
+  typeof GenerateInteractiveTravelPlanInputSchema
+>;
+
+const GenerateInteractiveTravelPlanOutputSchema = z.object({
+  plan: z.string().describe('The generated day-wise interactive travel plan.'),
+});
+export type GenerateInteractiveTravelPlanOutput = z.infer<
+  typeof GenerateInteractiveTravelPlanOutputSchema
+>;
+
+export async function generateInteractiveTravelPlan(
+  input: GenerateInteractiveTravelPlanInput
+): Promise<GenerateInteractiveTravelPlanOutput> {
+  return generateInteractiveTravelPlanFlow(input);
+}
+
+const prompt = ai.definePrompt({
+  name: 'generateInteractiveTravelPlanPrompt',
+  input: {schema: GenerateInteractiveTravelPlanInputSchema},
+  output: {schema: GenerateInteractiveTravelPlanOutputSchema},
+  prompt: `You are an expert travel planner. Generate a day-wise interactive travel plan for a trip to {{{destination}}} for {{{duration}}} days, considering the traveler's interests which are {{{interests}}} and budget is {{{budget}}}. The plan should include a dynamic Google Map overlay, weather/outfit suggestions, hidden gems, food suggestions, transport switch, and safety index for each day. Return the plan in a detailed, well-formatted manner.`,
+});
+
+const generateInteractiveTravelPlanFlow = ai.defineFlow(
+  {
+    name: 'generateInteractiveTravelPlanFlow',
+    inputSchema: GenerateInteractiveTravelPlanInputSchema,
+    outputSchema: GenerateInteractiveTravelPlanOutputSchema,
+  },
+  async input => {
+    const {output} = await prompt(input);
+    return output!;
+  }
+);

@@ -1,0 +1,92 @@
+'use client';
+
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Logo } from '@/components/icons';
+
+export default function SignupPage() {
+  const router = useRouter();
+
+  const handleSignup = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    router.push('/dashboard');
+  };
+
+  return (
+    <div className="w-full min-h-screen lg:grid lg:grid-cols-2">
+      <div className="flex items-center justify-center py-12">
+        <div className="mx-auto grid w-[350px] gap-6">
+          <div className="grid gap-2 text-center">
+            <div className="flex justify-center items-center gap-2 mb-4">
+               <Logo className="h-8 w-8 text-primary" />
+              <h1 className="text-3xl font-bold font-headline">RoamAI</h1>
+            </div>
+            <p className="text-balance text-muted-foreground">
+              Create your account to start your next adventure.
+            </p>
+          </div>
+          <form onSubmit={handleSignup} className="grid gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="full-name">Full Name</Label>
+              <Input id="full-name" placeholder="Sofia Davis" required />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                placeholder="m@example.com"
+                required
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="password">Password</Label>
+              <Input id="password" type="password" required />
+            </div>
+            <Button type="submit" className="w-full">
+              Create an account
+            </Button>
+             <Button variant="outline" className="w-full">
+              Sign up with Google
+            </Button>
+          </form>
+          <div className="mt-4 text-center text-sm">
+            Already have an account?{' '}
+            <Link href="/" className="underline">
+              Login
+            </Link>
+          </div>
+        </div>
+      </div>
+       <div className="hidden bg-muted lg:block relative">
+        <Image
+          src="https://picsum.photos/1200/900?grayscale"
+          alt="Image"
+          width="1200"
+          height="900"
+          data-ai-hint="travel architecture"
+          className="h-full w-full object-cover dark:brightness-[0.3]"
+        />
+        <div className="absolute top-8 left-8 right-8 p-6 bg-black/50 backdrop-blur-sm rounded-lg">
+          <blockquote className="space-y-2 text-white">
+            <p className="text-lg font-headline">
+              &ldquo;The world is a book and those who do not travel read only one page.&rdquo;
+            </p>
+            <footer className="text-sm">Saint Augustine</footer>
+          </blockquote>
+        </div>
+      </div>
+    </div>
+  );
+}

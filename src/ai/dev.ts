@@ -1,1 +1,7 @@
-// Flows will be imported for their side effects in this file.
+import { config } from 'dotenv';
+config();
+
+import '@/ai/flows/get-health-and-first-aid-suggestions.ts';
+import '@/ai/flows/plan-trip-with-voice-commands.ts';
+import '@/ai/flows/generate-personalized-itinerary.ts';
+import '@/ai/flows/generate-interactive-travel-plan.ts';

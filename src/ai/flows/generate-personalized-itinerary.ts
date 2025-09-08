@@ -1,0 +1,54 @@
+// src/ai/flows/generate-personalized-itinerary.ts
+'use server';
+
+/**
+ * @fileOverview Generates personalized travel itineraries based on user preferences and destination.
+ *
+ * - generatePersonalizedItinerary - A function that generates personalized travel itineraries.
+ * - GeneratePersonalizedItineraryInput - The input type for the generatePersonalizedItinerary function.
+ * - GeneratePersonalizedItineraryOutput - The return type for the generatePersonalizedItinerary function.
+ */
+
+import {ai} from '@/ai/genkit';
+import {z} from 'genkit';
+
+const GeneratePersonalizedItineraryInputSchema = z.object({
+  destination: z.string().describe('The desired destination for the trip.'),
+  preferences: z.string().describe('The user\u2019s preferences for the trip, including interests, budget, and travel style.'),
+  duration: z.number().describe('The duration of the trip in days.'),
+});
+export type GeneratePersonalizedItineraryInput = z.infer<typeof GeneratePersonalizedItineraryInputSchema>;
+
+const GeneratePersonalizedItineraryOutputSchema = z.object({
+  itinerary: z.string().describe('A detailed travel itinerary including daily activities, accommodations, and transportation suggestions.'),
+});
+export type GeneratePersonalizedItineraryOutput = z.infer<typeof GeneratePersonalizedItineraryOutputSchema>;
+
+export async function generatePersonalizedItinerary(input: GeneratePersonalizedItineraryInput): Promise<GeneratePersonalizedItineraryOutput> {
+  return generatePersonalizedItineraryFlow(input);
+}
+
+const prompt = ai.definePrompt({
+  name: 'generatePersonalizedItineraryPrompt',
+  input: {schema: GeneratePersonalizedItineraryInputSchema},
+  output: {schema: GeneratePersonalizedItineraryOutputSchema},
+  prompt: `You are a travel expert. Generate a personalized travel itinerary for the user based on their preferences and the destination.
+
+Destination: {{{destination}}}
+Preferences: {{{preferences}}}
+Duration: {{{duration}}} days
+
+Itinerary:`,
+});
+
+const generatePersonalizedItineraryFlow = ai.defineFlow(
+  {
+    name: 'generatePersonalizedItineraryFlow',
+    inputSchema: GeneratePersonalizedItineraryInputSchema,
+    outputSchema: GeneratePersonalizedItineraryOutputSchema,
+  },
+  async input => {
+    const {output} = await prompt(input);
+    return output!;
+  }
+);
