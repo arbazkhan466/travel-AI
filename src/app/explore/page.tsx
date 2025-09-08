@@ -1,10 +1,22 @@
+
+'use client'
+
 import Image from 'next/image';
-import { Heart, MessageSquare, Search, Send, Bookmark } from 'lucide-react';
+import { Heart, MessageSquare, Send, Bookmark, Star, MapPin, Users, Flame, Award, Globe, Search, Plus } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
+const stories = [
+  { user: 'You', avatar: 'https://picsum.photos/id/237/80/80', isOwn: true },
+  { user: 'AlexRides', avatar: 'https://picsum.photos/id/1025/80/80' },
+  { user: 'CulinaryCarla', avatar: 'https://picsum.photos/id/1027/80/80' },
+  { user: 'BeachBumBen', avatar: 'https://picsum.photos/id/1011/80/80' },
+  { user: 'WanderlustEva', avatar: 'https://picsum.photos/seed/WanderlustEva/80/80' },
+  { user: 'MarcoPolo', avatar: 'https://picsum.photos/seed/MarcoPolo/80/80' },
+];
 
 const feedItems = [
   {
@@ -13,9 +25,10 @@ const feedItems = [
     aiHint: 'dog portrait',
     image: 'https://picsum.photos/800/1000?random=8',
     imageHint: 'mountain landscape',
-    caption: 'Conquered the peaks of Patagonia! The views were absolutely surreal. 🏔️ #Patagonia #AdventureTravel #Hiking',
+    caption: 'AI-Caption: Conquering the peaks of Patagonia! The views were absolutely surreal. 🏔️ #Patagonia #AdventureTravel #Hiking',
     likes: 1247,
     comments: 89,
+    location: 'El Chaltén, Argentina'
   },
   {
     user: 'CulinaryCarla',
@@ -23,115 +36,231 @@ const feedItems = [
     aiHint: 'woman portrait',
     image: 'https://picsum.photos/800/1000?random=9',
     imageHint: 'food market',
-    caption: 'Eating my way through Bangkok. The street food here is a whole other level of delicious! 🍜 #Thailand #Foodie #StreetFood',
+    caption: 'AI-Caption: Eating my way through Bangkok. The street food here is a whole other level of delicious! 🍜 #Thailand #Foodie #StreetFood',
     likes: 2304,
     comments: 213,
-  },
-  {
-    user: 'BeachBumBen',
-    avatar: 'https://picsum.photos/id/1011/40/40',
-    aiHint: 'man portrait',
-    image: 'https://picsum.photos/800/1000?random=10',
-    imageHint: 'tropical beach',
-    caption: 'Found paradise in the Maldives. Can I just stay here forever? 🏝️☀️ #Maldives #BeachLife #Travel',
-    likes: 3102,
-    comments: 450,
+    location: 'Bangkok, Thailand'
   },
 ];
 
-const trendingTags = ['#SoloTravel', '#DigitalNomad', '#Summer2024', '#EcoTravel', '#HiddenGems'];
+const nearbyTravelers = [
+    { name: 'LeoTheExplorer', streak: 12, avatar: 'https://picsum.photos/seed/LeoTheExplorer/80/80', distance: '0.5km away' },
+    { name: 'WanderlustEva', streak: 5, avatar: 'https://picsum.photos/seed/WanderlustEva/80/80', distance: '1.2km away' },
+    { name: 'MarcoPolo', streak: 21, avatar: 'https://picsum.photos/seed/MarcoPolo/80/80', distance: '2.0km away' },
+]
+
+const challenges = [
+    { title: 'Try water sports at Maldives', reward: '150 Coins', image: 'https://picsum.photos/600/400?random=15', aiHint: 'maldives water sports' },
+    { title: 'Eat local street food in Bangkok', reward: '100 Coins', image: 'https://picsum.photos/600/400?random=16', aiHint: 'bangkok street food' },
+    { title: 'Complete 5km trek in Manali', reward: '200 Coins', image: 'https://picsum.photos/600/400?random=17', aiHint: 'manali trek' },
+]
+
+const tripSuggestions = [
+    { title: 'Cheapest Flight Deal 🔥', description: 'Fly to Milan for $350 round trip next month.', button: 'Book Now' },
+    { title: 'Hidden Gem near you 💎', description: 'Explore the secluded cove at Porteau, just a 45-min drive.', button: 'Get Directions' },
+    { title: 'Weekend Getaway for under $100 💸', description: 'A cozy cabin retreat awaits you in the mountains.', button: 'View Details' },
+]
 
 export default function ExplorePage() {
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
-      {/* Left Column: Stories & Tags */}
-      <aside className="hidden lg:block lg:col-span-1 space-y-6">
-        <Card>
-          <CardContent className="p-4">
-            <h3 className="font-semibold font-headline mb-4">Travel Stories</h3>
-            <div className="flex space-x-3 overflow-x-auto pb-2">
-              {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="text-center shrink-0">
-                  <Avatar className="h-16 w-16 border-2 border-accent">
-                    <AvatarImage src={`https://picsum.photos/id/${1040 + i}/64/64`} data-ai-hint="person portrait"/>
-                    <AvatarFallback>S{i}</AvatarFallback>
-                  </Avatar>
-                  <p className="text-xs mt-1">Story {i}</p>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <h3 className="font-semibold font-headline mb-4">Trending Hashtags</h3>
-            <div className="flex flex-wrap gap-2">
-              {trendingTags.map((tag) => (
-                <Badge key={tag} variant="secondary" className="cursor-pointer hover:bg-muted">{tag}</Badge>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </aside>
+    <div className="text-white min-h-full explore-bg">
+      <Tabs defaultValue="global" className="w-full">
+        <TabsList className="grid w-full grid-cols-4 bg-transparent border-b border-white/10 rounded-none mb-4">
+          <TabsTrigger value="global" className="text-white/70 data-[state=active]:text-white data-[state=active]:bg-white/10">Global Feed</TabsTrigger>
+          <TabsTrigger value="nearby" className="text-white/70 data-[state=active]:text-white data-[state=active]:bg-white/10">Nearby</TabsTrigger>
+          <TabsTrigger value="challenges" className="text-white/70 data-[state=active]:text-white data-[state=active]:bg-white/10">Challenges</TabsTrigger>
+          <TabsTrigger value="trending" className="text-white/70 data-[state=active]:text-white data-[state=active]:bg-white/10">Trending</TabsTrigger>
+        </TabsList>
 
-      {/* Center Column: Main Feed */}
-      <main className="lg:col-span-2 space-y-6">
-        <h1 className="text-3xl font-bold tracking-tight font-headline">Explore Feed</h1>
-        {feedItems.map((item, index) => (
-          <Card key={index}>
-            <CardContent className="p-0">
-              <div className="flex items-center p-4">
-                <Avatar>
-                  <AvatarImage src={item.avatar} data-ai-hint={item.aiHint} />
-                  <AvatarFallback>{item.user.charAt(0)}</AvatarFallback>
-                </Avatar>
-                <span className="ml-3 font-semibold">{item.user}</span>
-              </div>
-              <div className="relative aspect-[4/5] w-full">
-                <Image src={item.image} layout="fill" objectFit="cover" alt={`Post by ${item.user}`} data-ai-hint={item.imageHint}/>
-              </div>
-              <div className="p-4 space-y-2">
-                <div className="flex justify-between items-center">
-                    <div className="flex gap-4">
-                        <button><Heart className="h-6 w-6" /></button>
-                        <button><MessageSquare className="h-6 w-6" /></button>
-                        <button><Send className="h-6 w-6" /></button>
-                    </div>
-                    <button><Bookmark className="h-6 w-6" /></button>
-                </div>
-                <p className="font-semibold text-sm">{item.likes.toLocaleString()} likes</p>
-                <p className="text-sm">
-                  <span className="font-semibold">{item.user}</span> {item.caption}
-                </p>
-                 <p className="text-sm text-muted-foreground cursor-pointer">View all {item.comments} comments</p>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </main>
+        <TabsContent value="global">
+          <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
+            
+            {/* Center Column: Stories & Main Feed */}
+            <main className="lg:col-span-4 lg:col-start-1 xl:col-span-2 xl:col-start-2 space-y-6">
+                {/* Travel Stories */}
+                <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+                    <CardContent className="p-4">
+                        <div className="flex space-x-4 overflow-x-auto pb-2">
+                        {stories.map((story, i) => (
+                            <div key={i} className="text-center shrink-0 flex flex-col items-center">
+                                <button className="relative">
+                                    <Avatar className={`h-16 w-16 border-2 ${story.isOwn ? 'border-muted' : 'border-accent'}`}>
+                                        <AvatarImage src={story.avatar} data-ai-hint="person portrait"/>
+                                        <AvatarFallback>{story.user.charAt(0)}</AvatarFallback>
+                                    </Avatar>
+                                    {story.isOwn && <div className="absolute bottom-0 right-0 bg-primary rounded-full p-0.5"><Plus className="h-4 w-4 text-primary-foreground"/></div>}
+                                </button>
+                                <p className="text-xs mt-1 w-16 truncate">{story.user}</p>
+                            </div>
+                        ))}
+                        </div>
+                    </CardContent>
+                </Card>
 
-      {/* Right Column: Suggestions */}
-      <aside className="hidden lg:block lg:col-span-1 space-y-6">
-        <Card>
-          <CardContent className="p-4">
-            <h3 className="font-semibold font-headline mb-4">Suggested for you</h3>
-            <div className="space-y-4">
-              {['MarcoPolo', 'WanderlustEva', 'LeoTheExplorer'].map((user) => (
-                <div key={user} className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Avatar className="h-10 w-10">
-                      <AvatarImage src={`https://picsum.photos/seed/${user}/40/40`} data-ai-hint="person face" />
-                      <AvatarFallback>{user.charAt(0)}</AvatarFallback>
-                    </Avatar>
-                    <span className="font-semibold text-sm">{user}</span>
-                  </div>
-                  <Button size="sm" variant="outline">Follow</Button>
+                {/* Reels Feed */}
+                <div className="space-y-6">
+                    {feedItems.map((item, index) => (
+                    <Card key={index} className="bg-white/5 border-white/10 backdrop-blur-sm overflow-hidden">
+                        <CardContent className="p-0">
+                        <div className="flex items-center p-4">
+                            <Avatar>
+                                <AvatarImage src={item.avatar} data-ai-hint={item.aiHint} />
+                                <AvatarFallback>{item.user.charAt(0)}</AvatarFallback>
+                            </Avatar>
+                            <div className="ml-3">
+                                <span className="font-semibold">{item.user}</span>
+                                <div className="text-xs text-muted-foreground flex items-center gap-1"><MapPin className="h-3 w-3"/>{item.location}</div>
+                            </div>
+                        </div>
+                        <div className="relative aspect-[4/5] w-full bg-black">
+                            <Image src={item.image} layout="fill" objectFit="cover" alt={`Post by ${item.user}`} data-ai-hint={item.imageHint}/>
+                        </div>
+                        <div className="p-4 space-y-2">
+                            <div className="flex justify-between items-center">
+                                <div className="flex gap-4">
+                                    <button><Heart className="h-6 w-6" /></button>
+                                    <button><MessageSquare className="h-6 w-6" /></button>
+                                    <button><Send className="h-6 w-6" /></button>
+                                </div>
+                                <button><Bookmark className="h-6 w-6" /></button>
+                            </div>
+                            <p className="font-semibold text-sm">{item.likes.toLocaleString()} likes</p>
+                            <p className="text-sm">
+                                <span className="font-semibold">{item.user}</span> <span className="text-white/80">{item.caption}</span>
+                            </p>
+                            <Button variant="outline" className="w-full bg-transparent border-accent text-accent hover:bg-accent hover:text-accent-foreground">Add to My Wishlist</Button>
+                        </div>
+                        </CardContent>
+                    </Card>
+                    ))}
                 </div>
-              ))}
+            </main>
+
+            {/* Left Column: Streaks */}
+            <aside className="hidden xl:block xl:col-span-1 xl:col-start-1 space-y-6">
+                <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><Flame className="text-orange-500" /> Travel Streaks</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                       <div className="flex items-center justify-between p-3 rounded-lg bg-white/10">
+                           <div>
+                                <p className="font-bold text-lg">Your Streak</p>
+                                <p className="text-xs text-muted-foreground">3 Challenges, 2 Activities Today</p>
+                           </div>
+                           <p className="text-4xl font-bold">🔥 12</p>
+                       </div>
+                       <div>
+                           <h4 className="font-semibold mb-2">Friends Leaderboard</h4>
+                           <div className="space-y-2">
+                            {nearbyTravelers.map(t => (
+                                <div key={t.name} className="flex items-center justify-between text-sm">
+                                    <div className="flex items-center gap-2">
+                                        <Avatar className="h-8 w-8"><AvatarImage src={t.avatar}/><AvatarFallback>{t.name[0]}</AvatarFallback></Avatar>
+                                        <span>{t.name}</span>
+                                    </div>
+                                    <span className="font-bold">🔥 {t.streak}</span>
+                                </div>
+                            ))}
+                           </div>
+                       </div>
+                    </CardContent>
+                </Card>
+            </aside>
+            
+            {/* Right Column: Challenges */}
+            <aside className="hidden xl:block xl:col-span-1 xl:col-start-4 space-y-6">
+                 <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><Award /> Spot Challenges</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {challenges.slice(0,2).map(c => (
+                            <div key={c.title} className="relative rounded-lg overflow-hidden h-24">
+                                <Image src={c.image} alt={c.title} layout="fill" objectFit="cover" className="opacity-40" data-ai-hint={c.aiHint}/>
+                                <div className="absolute inset-0 bg-black/40 p-3 flex flex-col justify-end">
+                                    <p className="font-bold text-sm">{c.title}</p>
+                                    <p className="text-xs text-yellow-400">Reward: {c.reward}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </CardContent>
+                </Card>
+            </aside>
+
+          </div>
+        </TabsContent>
+        
+        <TabsContent value="nearby">
+            <div className="max-w-2xl mx-auto">
+                 <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><Users /> Nearby Travelers</CardTitle>
+                        <CardDescription className="text-white/60">Connect with people traveling near you. Verified travelers have a ✅ badge.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {nearbyTravelers.map(traveler => (
+                            <div key={traveler.name} className="flex items-center justify-between p-3 rounded-lg bg-white/10">
+                                <div className="flex items-center gap-3">
+                                    <Avatar className="h-12 w-12"><AvatarImage src={traveler.avatar}/><AvatarFallback>{traveler.name[0]}</AvatarFallback></Avatar>
+                                    <div>
+                                        <p className="font-bold flex items-center gap-1.5">{traveler.name} <Star className="h-4 w-4 text-yellow-400 fill-yellow-400"/> </p>
+                                        <p className="text-xs text-muted-foreground">{traveler.distance} | 🔥 {traveler.streak} days streak</p>
+                                    </div>
+                                </div>
+                                <Button size="sm" variant="outline" className="bg-transparent border-accent text-accent hover:bg-accent hover:text-accent-foreground">Connect</Button>
+                            </div>
+                        ))}
+                    </CardContent>
+                </Card>
             </div>
-          </CardContent>
-        </Card>
-      </aside>
+        </TabsContent>
+
+        <TabsContent value="challenges">
+            <div className="max-w-4xl mx-auto">
+                 <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><Award /> Challenges</CardTitle>
+                        <CardDescription className="text-white/60">Complete challenges to earn rewards and climb the leaderboard.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                       {challenges.map(c => (
+                            <div key={c.title} className="relative rounded-lg overflow-hidden h-40 group">
+                                <Image src={c.image} alt={c.title} layout="fill" objectFit="cover" className="group-hover:scale-105 transition-transform duration-300" data-ai-hint={c.aiHint}/>
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent p-3 flex flex-col justify-end">
+                                    <p className="font-bold text-sm">{c.title}</p>
+                                    <p className="text-xs text-yellow-400">Reward: {c.reward}</p>
+                                </div>
+                            </div>
+                        ))}
+                    </CardContent>
+                </Card>
+            </div>
+        </TabsContent>
+
+        <TabsContent value="trending">
+            <div className="max-w-2xl mx-auto">
+                 <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2"><Globe /> AI Suggested Trips</CardTitle>
+                        <CardDescription className="text-white/60">Personalized travel ideas, just for you.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {tripSuggestions.map(suggestion => (
+                             <div key={suggestion.title} className="flex items-center justify-between p-4 rounded-lg bg-white/10">
+                                <div>
+                                    <p className="font-bold">{suggestion.title}</p>
+                                    <p className="text-sm text-muted-foreground">{suggestion.description}</p>
+                                </div>
+                                <Button size="sm" variant="secondary">{suggestion.button}</Button>
+                            </div>
+                        ))}
+                    </CardContent>
+                </Card>
+            </div>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
+
