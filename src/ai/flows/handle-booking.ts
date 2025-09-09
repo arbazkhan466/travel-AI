@@ -20,18 +20,78 @@ const HotelResultSchema = z.object({
 });
 
 const FlightResultSchema = z.object({
-    airline: z.string(),
-    flightNumber: z.string(),
-    departureTime: z.string(),
-    arrivalTime: z.string(),
-    price: z.string(),
-    duration: z.string(),
+  airline: z.string().describe("The name of the airline."),
+  flightNumber: z.string().describe("The flight number."),
+  departureTime: z.string().describe("The departure time."),
+  arrivalTime: z.string().describe("The arrival time."),
+  price: z.string().describe("The price of the flight ticket."),
+  duration: z.string().describe("The total duration of the flight."),
+  from: z.string().describe("The departure city or airport."),
+  to: z.string().describe("The arrival city or airport."),
+  stops: z.number().describe("The number of stops."),
 });
 
 
-const HandleBookingInputSchema = z.object({
+const CarResultSchema = z.object({
+    name: z.string().describe("The name or model of the car."),
+    company: z.string().describe("The rental company."),
+    pricePerDay: z.string().describe("The rental price per day."),
+    rating: z.number().describe("The customer rating out of 5."),
+    imageUrl: z.string().describe("A placeholder image URL for the car."),
+    aiHint: z.string().describe('An AI hint for the image, e.g., "sedan car".'),
+});
+
+const TrainResultSchema = z.object({
+    trainName: z.string().describe("The name of the train."),
+    trainNumber: z.string().describe("The train number."),
+    departureStation: z.string().describe("The departure station."),
+    arrivalStation: z.string().describe("The arrival station."),
+    departureTime: z.string().describe("The departure time."),
+    arrivalTime: z.string().describe("The arrival time."),
+    price: z.string().describe("The price of the ticket."),
+    duration: z.string().describe("The total journey duration."),
+});
+
+const BusResultSchema = z.object({
+    operator: z.string().describe("The name of the bus operator."),
+    busType: z.string().describe("The type of bus (e.g., Volvo, AC Sleeper)."),
+    departure: z.string().describe("The departure location and time."),
+    arrival: z.string().describe("The arrival location and time."),
+    price: z.string().describe("The ticket price."),
+    duration: z.string().describe("The journey duration."),
+    rating: z.number().describe("The customer rating out of 5."),
+});
+
+const MetroResultSchema = z.object({
+    line: z.string().describe("The metro line name or color."),
+    fromStation: z.string().describe("The starting station."),
+    toStation: z.string().describe("The destination station."),
+    fare: z.string().describe("The fare for the journey."),
+    duration: z.string().describe("The estimated travel time."),
+});
+
+const BikeResultSchema = z.object({
+    name: z.string().describe("The name or model of the bike/scooter."),
+    company: z.string().describe("The rental company."),
+    pricePerHour: z.string().describe("The rental price per hour."),
+    location: z.string().describe("The pickup location."),
+    imageUrl: z.string().describe("A placeholder image URL for the bike."),
+    aiHint: z.string().describe('An AI hint for the image, e.g., "scooter bike".'),
+});
+
+const RestaurantResultSchema = z.object({
+    name: z.string().describe("The name of the restaurant."),
+    cuisine: z.string().describe("The type of cuisine."),
+    priceRange: z.string().describe("The price range, e.g., '$$' or '$$$'."),
+    rating: z.number().describe("The customer rating out of 5."),
+    imageUrl: z.string().describe("A placeholder image URL for the restaurant."),
+    aiHint: z.string().describe('An AI hint for the image, e.g., "restaurant interior".'),
+});
+
+
+export const HandleBookingInputSchema = z.object({
   bookingType: z
-    .string()
+    .enum([ "hotel", "flight", "car", "restaurant", "train", "bus", "metro", "bike", "activities", "packages" ])
     .describe(
       'The type of booking, e.g., "hotel", "flight", "car", "restaurant".'
     ),
@@ -41,9 +101,9 @@ const HandleBookingInputSchema = z.object({
 });
 export type HandleBookingInput = z.infer<typeof HandleBookingInputSchema>;
 
-const HandleBookingOutputSchema = z.object({
+export const HandleBookingOutputSchema = z.object({
   results: z
-    .array(z.union([HotelResultSchema, FlightResultSchema])) // Extend with other result types as needed
+    .array(z.union([HotelResultSchema, FlightResultSchema, CarResultSchema, TrainResultSchema, BusResultSchema, MetroResultSchema, BikeResultSchema, RestaurantResultSchema])) // Extend with other result types as needed
     .describe(
       'A list of search results. The structure of each result depends on the bookingType.'
     ),
@@ -71,6 +131,12 @@ Search Parameters:
 Based on the booking type, find 3 relevant results.
 - For hotels, return HotelResult objects.
 - For flights, return FlightResult objects.
+- For cars, return CarResult objects.
+- For trains, return TrainResult objects.
+- For buses, return BusResult objects.
+- For metro, return MetroResult objects.
+- For bikes, return BikeResult objects.
+- For restaurants, return RestaurantResult objects.
 - For all image URLs, use a placeholder from picsum.photos.
 - For the aiHint, provide a short, two-word description of the image.
 
