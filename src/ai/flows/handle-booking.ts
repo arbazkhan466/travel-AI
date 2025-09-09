@@ -29,7 +29,7 @@ const FlightResultSchema = z.object({
 });
 
 
-export const HandleBookingInputSchema = z.object({
+const HandleBookingInputSchema = z.object({
   bookingType: z
     .string()
     .describe(
@@ -41,7 +41,7 @@ export const HandleBookingInputSchema = z.object({
 });
 export type HandleBookingInput = z.infer<typeof HandleBookingInputSchema>;
 
-export const HandleBookingOutputSchema = z.object({
+const HandleBookingOutputSchema = z.object({
   results: z
     .array(z.union([HotelResultSchema, FlightResultSchema])) // Extend with other result types as needed
     .describe(
