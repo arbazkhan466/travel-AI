@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Calendar as CalendarComponent } from "@/components/ui/calendar";
 import { format } from "date-fns";
 import { handleBooking, HandleBookingInput, HandleBookingOutput } from "@/ai/flows/handle-booking";
+import { Badge } from "@/components/ui/badge";
 
 const bookingCategories = [
   { name: 'Flights', icon: Plane, content: 'flights' },
@@ -69,7 +70,7 @@ export default function BookingsPage() {
         let searchParams: Record<string, any> = {};
 
         for (const [key, value] of formData.entries()) {
-            if (key !== 'bookingType') {
+            if (key !== 'bookingType' && value) {
                 searchParams[key] = value;
             }
         }
@@ -95,7 +96,7 @@ export default function BookingsPage() {
 
         <Card className="bg-white/5 border-white/10 backdrop-blur-sm shadow-2xl">
           <CardContent className="p-4 md:p-6">
-            <Tabs defaultValue="flights" className="w-full" onValueChange={setActiveTab}>
+            <Tabs defaultValue="flights" className="w-full" onValueChange={(value) => { setActiveTab(value); setResults([]) }}>
               <TabsList className="grid w-full grid-cols-3 md:grid-cols-5 lg:grid-cols-10 bg-transparent p-0">
                 {bookingCategories.map(({ name, icon: Icon, content }) => (
                   <TabsTrigger key={content} value={content} className="flex-col h-16 gap-1 text-white/70 data-[state=active]:bg-white/10 data-[state=active]:text-white data-[state=active]:shadow-inner rounded-md">
@@ -107,7 +108,7 @@ export default function BookingsPage() {
               
               <div className="mt-6">
                 <TabsContent value="flights">
-                    <form onSubmit={handleSearch}>
+                    <form onSubmit={handleSearch} className="space-y-4">
                        <input type="hidden" name="bookingType" value="flights" />
                         <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2"><Label>From</Label><Input name="from" placeholder="e.g. New York (JFK)" className="bg-white/10 border-white/20" /></div>
@@ -118,14 +119,14 @@ export default function BookingsPage() {
                             <div className="space-y-2"><Label>Return</Label><DatePicker name="returnDate" /></div>
                             <div className="space-y-2"><Label>Passengers</Label><Input name="passengers" type="number" defaultValue={1} className="bg-white/10 border-white/20" /></div>
                         </div>
-                        <Button type="submit" disabled={isLoading} className="mt-4 w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
+                        <Button type="submit" disabled={isLoading} className="w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
                             {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                             Search Flights
                         </Button>
                     </form>
                 </TabsContent>
                 <TabsContent value="hotels">
-                     <form onSubmit={handleSearch}>
+                     <form onSubmit={handleSearch} className="space-y-4">
                         <input type="hidden" name="bookingType" value="hotels" />
                         <div className="space-y-2"><Label>Destination</Label><Input name="destination" placeholder="e.g. Paris, France" className="bg-white/10 border-white/20" /></div>
                          <div className="grid md:grid-cols-2 gap-4">
@@ -136,28 +137,28 @@ export default function BookingsPage() {
                             <div className="space-y-2"><Label>Guests</Label><Input name="guests" type="number" defaultValue={2} className="bg-white/10 border-white/20" /></div>
                             <div className="space-y-2"><Label>Rooms</Label><Input name="rooms" type="number" defaultValue={1} className="bg-white/10 border-white/20" /></div>
                         </div>
-                         <Button type="submit" disabled={isLoading} className="mt-4 w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
+                         <Button type="submit" disabled={isLoading} className="w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
                             {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                             Search Hotels
                         </Button>
                     </form>
                 </TabsContent>
                 <TabsContent value="cars">
-                     <form onSubmit={handleSearch}>
+                     <form onSubmit={handleSearch} className="space-y-4">
                         <input type="hidden" name="bookingType" value="cars" />
                         <div className="space-y-2"><Label>Pickup Location</Label><Input name="location" placeholder="e.g. Airport or City" className="bg-white/10 border-white/20" /></div>
                          <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2"><Label>Pickup Date</Label><DatePicker name="pickupDate"/></div>
                             <div className="space-y-2"><Label>Dropoff Date</Label><DatePicker name="dropoffDate"/></div>
                         </div>
-                        <Button type="submit" disabled={isLoading} className="mt-4 w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
+                        <Button type="submit" disabled={isLoading} className="w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
                            {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                             Search Cars
                         </Button>
                     </form>
                 </TabsContent>
                  <TabsContent value="metro">
-                     <form onSubmit={handleSearch}>
+                     <form onSubmit={handleSearch} className="space-y-4">
                         <input type="hidden" name="bookingType" value="metro" />
                         <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2"><Label>From Station</Label><Input name="fromStation" placeholder="e.g. Central Station" className="bg-white/10 border-white/20" /></div>
@@ -176,14 +177,14 @@ export default function BookingsPage() {
                                 </Select>
                             </div>
                         </div>
-                        <Button type="submit" disabled={isLoading} className="mt-4 w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
+                        <Button type="submit" disabled={isLoading} className="w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
                              {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                             Search Metro
                         </Button>
                     </form>
                 </TabsContent>
                  <TabsContent value="restaurants">
-                     <form onSubmit={handleSearch}>
+                     <form onSubmit={handleSearch} className="space-y-4">
                         <input type="hidden" name="bookingType" value="restaurants" />
                         <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2"><Label>City or Area</Label><Input name="location" placeholder="e.g. Downtown Manhattan" className="bg-white/10 border-white/20" /></div>
@@ -193,49 +194,49 @@ export default function BookingsPage() {
                             <div className="space-y-2"><Label>Date</Label><DatePicker name="date"/></div>
                             <div className="space-y-2"><Label>Number of Guests</Label><Input name="guests" type="number" defaultValue={2} className="bg-white/10 border-white/20" /></div>
                         </div>
-                        <Button type="submit" disabled={isLoading} className="mt-4 w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
+                        <Button type="submit" disabled={isLoading} className="w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
                              {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                             Search Restaurants
                         </Button>
                     </form>
                 </TabsContent>
                 <TabsContent value="trains">
-                     <form onSubmit={handleSearch}>
+                     <form onSubmit={handleSearch} className="space-y-4">
                         <input type="hidden" name="bookingType" value="trains" />
                         <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2"><Label>From Station</Label><Input name="from" placeholder="e.g. Mumbai" className="bg-white/10 border-white/20" /></div>
                             <div className="space-y-2"><Label>To Station</Label><Input name="to" placeholder="e.g. Delhi" className="bg-white/10 border-white/20" /></div>
                         </div>
-                        <div className="space-y-2 mt-4"><Label>Date</Label><DatePicker name="date"/></div>
-                        <Button type="submit" disabled={isLoading} className="mt-4 w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
+                        <div className="space-y-2"><Label>Date</Label><DatePicker name="date"/></div>
+                        <Button type="submit" disabled={isLoading} className="w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
                             {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                             Search Trains
                         </Button>
                     </form>
                 </TabsContent>
                  <TabsContent value="buses">
-                     <form onSubmit={handleSearch}>
+                     <form onSubmit={handleSearch} className="space-y-4">
                         <input type="hidden" name="bookingType" value="buses" />
                         <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2"><Label>From City</Label><Input name="from" placeholder="e.g. Bangalore" className="bg-white/10 border-white/20" /></div>
                             <div className="space-y-2"><Label>To City</Label><Input name="to" placeholder="e.g. Goa" className="bg-white/10 border-white/20" /></div>
                         </div>
-                        <div className="space-y-2 mt-4"><Label>Date</Label><DatePicker name="date"/></div>
-                        <Button type="submit" disabled={isLoading} className="mt-4 w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
+                        <div className="space-y-2"><Label>Date</Label><DatePicker name="date"/></div>
+                        <Button type="submit" disabled={isLoading} className="w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
                             {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                             Search Buses
                         </Button>
                     </form>
                 </TabsContent>
                  <TabsContent value="bikes">
-                     <form onSubmit={handleSearch}>
+                     <form onSubmit={handleSearch} className="space-y-4">
                         <input type="hidden" name="bookingType" value="bikes" />
                         <div className="space-y-2"><Label>Location</Label><Input name="location" placeholder="e.g. Goa" className="bg-white/10 border-white/20" /></div>
                         <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2"><Label>Pickup Date</Label><DatePicker name="pickupDate"/></div>
                             <div className="space-y-2"><Label>Return Date</Label><DatePicker name="returnDate"/></div>
                         </div>
-                        <Button type="submit" disabled={isLoading} className="mt-4 w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
+                        <Button type="submit" disabled={isLoading} className="w-full bg-gradient-to-r from-orange-500 to-pink-500 text-white hover:from-orange-600 hover:to-pink-600">
                             {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Search className="mr-2 h-4 w-4" />}
                             Search Bikes
                         </Button>
@@ -270,7 +271,7 @@ export default function BookingsPage() {
                             return (
                                 <Card key={index} className="bg-white/5 border-white/10 backdrop-blur-sm text-white overflow-hidden">
                                     <div className="relative h-48 w-full">
-                                        <Image src={item.imageUrl} alt={item.name} layout="fill" objectFit="cover" data-ai-hint={item.aiHint} />
+                                        <Image src={item.imageUrl} alt={item.name} width={400} height={300} className="w-full h-full object-cover" data-ai-hint={item.aiHint} />
                                     </div>
                                     <CardHeader>
                                         <CardTitle className="font-headline">{item.name}</CardTitle>
@@ -314,7 +315,7 @@ export default function BookingsPage() {
                         } else if (activeTab === 'cars' && 'pricePerDay' in item) {
                             return (
                                 <Card key={index} className="bg-white/5 border-white/10 backdrop-blur-sm text-white overflow-hidden">
-                                    <div className="relative h-48 w-full"><Image src={item.imageUrl} alt={item.name} layout="fill" objectFit="cover" data-ai-hint={item.aiHint} /></div>
+                                    <div className="relative h-48 w-full"><Image src={item.imageUrl} alt={item.name} width={400} height={300} className="w-full h-full object-cover" data-ai-hint={item.aiHint} /></div>
                                     <CardHeader>
                                         <CardTitle className="font-headline">{item.name}</CardTitle>
                                         <CardDescription className="text-white/80 flex items-center justify-between">
@@ -382,7 +383,7 @@ export default function BookingsPage() {
                         } else if (activeTab === 'bikes' && 'pricePerHour' in item) {
                             return (
                                 <Card key={index} className="bg-white/5 border-white/10 backdrop-blur-sm text-white overflow-hidden">
-                                    <div className="relative h-48 w-full"><Image src={item.imageUrl} alt={item.name} layout="fill" objectFit="cover" data-ai-hint={item.aiHint} /></div>
+                                    <div className="relative h-48 w-full"><Image src={item.imageUrl} alt={item.name} width={400} height={300} className="w-full h-full object-cover" data-ai-hint={item.aiHint} /></div>
                                     <CardHeader>
                                         <CardTitle className="font-headline">{item.name}</CardTitle>
                                         <CardDescription className="text-white/80 flex items-center justify-between">
@@ -397,7 +398,7 @@ export default function BookingsPage() {
                         } else if (activeTab === 'restaurants' && 'cuisine' in item) {
                             return (
                                 <Card key={index} className="bg-white/5 border-white/10 backdrop-blur-sm text-white overflow-hidden">
-                                    <div className="relative h-48 w-full"><Image src={item.imageUrl} alt={item.name} layout="fill" objectFit="cover" data-ai-hint={item.aiHint} /></div>
+                                    <div className="relative h-48 w-full"><Image src={item.imageUrl} alt={item.name} width={400} height={300} className="w-full h-full object-cover" data-ai-hint={item.aiHint} /></div>
                                     <CardHeader>
                                         <CardTitle className="font-headline">{item.name}</CardTitle>
                                         <CardDescription className="text-white/80 flex items-center justify-between">

@@ -89,7 +89,7 @@ const RestaurantResultSchema = z.object({
 });
 
 
-export const HandleBookingInputSchema = z.object({
+const HandleBookingInputSchema = z.object({
   bookingType: z
     .enum([ "hotel", "flight", "car", "restaurant", "train", "bus", "metro", "bike", "activities", "packages" ])
     .describe(
@@ -101,7 +101,7 @@ export const HandleBookingInputSchema = z.object({
 });
 export type HandleBookingInput = z.infer<typeof HandleBookingInputSchema>;
 
-export const HandleBookingOutputSchema = z.object({
+const HandleBookingOutputSchema = z.object({
   results: z
     .array(z.union([HotelResultSchema, FlightResultSchema, CarResultSchema, TrainResultSchema, BusResultSchema, MetroResultSchema, BikeResultSchema, RestaurantResultSchema])) // Extend with other result types as needed
     .describe(
