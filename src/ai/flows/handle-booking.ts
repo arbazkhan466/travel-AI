@@ -88,24 +88,13 @@ const RestaurantResultSchema = z.object({
     aiHint: z.string().describe('An AI hint for the image, e.g., "restaurant interior".'),
 });
 
-const saveBooking = ai.defineTool(
-    {
-      name: 'saveBooking',
-      description: 'Saves a booking result to the database. This should be called for each generated result.',
-      inputSchema: z.object({
-        booking: z.any().describe("The booking result object to save."),
-      }),
-      outputSchema: z.object({
-        success: z.boolean(),
-        bookingId: z.string(),
-      }),
-    },
-    async ({ booking }) => {
-      // In a real app, this would save to Firestore and return a real ID.
-      console.log('Simulating save for booking:', booking);
-      return { success: true, bookingId: `mock_${Math.random().toString(36).substring(7)}` };
-    }
-  );
+async function saveBookings(bookings: any[]) {
+    // In a real app, this would save to Firestore.
+    console.log(`Simulating save for ${bookings.length} booking(s):`, bookings);
+    // You could loop and save each one, returning their new IDs.
+    const bookingIds = bookings.map(() => `mock_${Math.random().toString(36).substring(7)}`);
+    return { success: true, bookingIds };
+}
 
 
 const HandleBookingInputSchema = z.object({
@@ -140,7 +129,6 @@ const prompt = ai.definePrompt({
   name: 'handleBookingPrompt',
   input: {schema: HandleBookingInputSchema},
   output: {schema: HandleBookingOutputSchema},
-  tools: [saveBooking],
   prompt: `You are a booking agent for a travel super-app. Your task is to find and return a list of available options based on the user's search criteria.
 
 Booking Type: {{{bookingType}}}
@@ -161,8 +149,6 @@ Based on the booking type, find 3 relevant results.
 - For all image URLs, use a placeholder from picsum.photos.
 - For the aiHint, provide a short, two-word description of the image.
 
-After generating each result, you MUST call the saveBooking tool to save it to the database before adding it to the final results array.
-
 Return the final list of results in the specified JSON format.`,
 });
 
@@ -174,6 +160,10 @@ const handleBookingFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await prompt(input);
+    if (output && output.results) {
+        // Simulate saving the bookings to a database after generation.
+        await saveBookings(output.results);
+    }
     return output!;
   }
 );
