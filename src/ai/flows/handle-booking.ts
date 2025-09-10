@@ -58,7 +58,7 @@ const BusResultSchema = z.object({
     departure: z.string().describe("The departure location and time."),
     arrival: z.string().describe("The arrival location and time."),
     price: z.string().describe("The ticket price."),
-    duration: z().describe("The journey duration."),
+    duration: z.string().describe("The journey duration."),
     rating: z.number().describe("The customer rating out of 5."),
 });
 
@@ -108,7 +108,6 @@ const saveBooking = ai.defineTool(
   );
 
 
-export type HandleBookingInput = z.infer<typeof HandleBookingInputSchema>;
 const HandleBookingInputSchema = z.object({
   bookingType: z
     .enum([ "hotel", "flight", "car", "restaurant", "train", "bus", "metro", "bike", "activities", "packages" ])
@@ -119,8 +118,8 @@ const HandleBookingInputSchema = z.object({
     .record(z.any())
     .describe('The search parameters for the booking.'),
 });
+export type HandleBookingInput = z.infer<typeof HandleBookingInputSchema>;
 
-export type HandleBookingOutput = z.infer<typeof HandleBookingOutputSchema>;
 const HandleBookingOutputSchema = z.object({
   results: z
     .array(z.union([HotelResultSchema, FlightResultSchema, CarResultSchema, TrainResultSchema, BusResultSchema, MetroResultSchema, BikeResultSchema, RestaurantResultSchema])) // Extend with other result types as needed
@@ -128,6 +127,8 @@ const HandleBookingOutputSchema = z.object({
       'A list of search results. The structure of each result depends on the bookingType.'
     ),
 });
+export type HandleBookingOutput = z.infer<typeof HandleBookingOutputSchema>;
+
 
 export async function handleBooking(
   input: HandleBookingInput
