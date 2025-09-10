@@ -58,7 +58,7 @@ const BusResultSchema = z.object({
     departure: z.string().describe("The departure location and time."),
     arrival: z.string().describe("The arrival location and time."),
     price: z.string().describe("The ticket price."),
-    duration: z.string().describe("The journey duration."),
+    duration: z().describe("The journey duration."),
     rating: z.number().describe("The customer rating out of 5."),
 });
 
@@ -88,7 +88,27 @@ const RestaurantResultSchema = z.object({
     aiHint: z.string().describe('An AI hint for the image, e.g., "restaurant interior".'),
 });
 
+const saveBooking = ai.defineTool(
+    {
+      name: 'saveBooking',
+      description: 'Saves a booking result to the database. This should be called for each generated result.',
+      inputSchema: z.object({
+        booking: z.any().describe("The booking result object to save."),
+      }),
+      outputSchema: z.object({
+        success: z.boolean(),
+        bookingId: z.string(),
+      }),
+    },
+    async ({ booking }) => {
+      // In a real app, this would save to Firestore and return a real ID.
+      console.log('Simulating save for booking:', booking);
+      return { success: true, bookingId: `mock_${Math.random().toString(36).substring(7)}` };
+    }
+  );
 
+
+export type HandleBookingInput = z.infer<typeof HandleBookingInputSchema>;
 const HandleBookingInputSchema = z.object({
   bookingType: z
     .enum([ "hotel", "flight", "car", "restaurant", "train", "bus", "metro", "bike", "activities", "packages" ])
@@ -99,8 +119,8 @@ const HandleBookingInputSchema = z.object({
     .record(z.any())
     .describe('The search parameters for the booking.'),
 });
-export type HandleBookingInput = z.infer<typeof HandleBookingInputSchema>;
 
+export type HandleBookingOutput = z.infer<typeof HandleBookingOutputSchema>;
 const HandleBookingOutputSchema = z.object({
   results: z
     .array(z.union([HotelResultSchema, FlightResultSchema, CarResultSchema, TrainResultSchema, BusResultSchema, MetroResultSchema, BikeResultSchema, RestaurantResultSchema])) // Extend with other result types as needed
@@ -108,7 +128,6 @@ const HandleBookingOutputSchema = z.object({
       'A list of search results. The structure of each result depends on the bookingType.'
     ),
 });
-export type HandleBookingOutput = z.infer<typeof HandleBookingOutputSchema>;
 
 export async function handleBooking(
   input: HandleBookingInput
@@ -120,6 +139,7 @@ const prompt = ai.definePrompt({
   name: 'handleBookingPrompt',
   input: {schema: HandleBookingInputSchema},
   output: {schema: HandleBookingOutputSchema},
+  tools: [saveBooking],
   prompt: `You are a booking agent for a travel super-app. Your task is to find and return a list of available options based on the user's search criteria.
 
 Booking Type: {{{bookingType}}}
@@ -140,7 +160,9 @@ Based on the booking type, find 3 relevant results.
 - For all image URLs, use a placeholder from picsum.photos.
 - For the aiHint, provide a short, two-word description of the image.
 
-Return the results in the specified JSON format.`,
+After generating each result, you MUST call the saveBooking tool to save it to the database before adding it to the final results array.
+
+Return the final list of results in the specified JSON format.`,
 });
 
 const handleBookingFlow = ai.defineFlow(
