@@ -84,8 +84,13 @@ const getTripAiHint = (booking: Booking | null) => {
 const getTripLocation = (booking: Booking | null) => {
     if (!booking) return '';
     if (booking.type === 'plan') return booking.details.destination;
-    return booking.details.to || booking.details.destination || booking.details.name;
+    if ('to' in booking.details) return booking.details.to;
+    if ('destination' in booking.details) return booking.details.destination;
+    if ('name' in booking.details) return booking.details.name;
+    if ('arrivalStation' in booking.details) return booking.details.arrivalStation;
+    return 'N/A';
 }
+
 
 export default function TripDetailPage() {
     const { user } = useAuth();
@@ -97,31 +102,38 @@ export default function TripDetailPage() {
     useEffect(() => {
         async function fetchTripDetails() {
             if (user && id) {
-                const userDocRef = doc(db, "users", user.uid);
-                const userDoc = await getDoc(userDocRef);
-                if (userDoc.exists()) {
-                    const userData = userDoc.data();
-                    const bookings = userData.bookings as Booking[] || [];
-                    const foundTrip = bookings.find(b => b.id === id);
-                    if (foundTrip) {
-                        setTrip(foundTrip);
+                try {
+                    const userDocRef = doc(db, "users", user.uid);
+                    const userDoc = await getDoc(userDocRef);
+                    if (userDoc.exists()) {
+                        const userData = userDoc.data();
+                        const bookings = userData.bookings as Booking[] || [];
+                        const foundTrip = bookings.find(b => b.id === id);
+                        if (foundTrip) {
+                            setTrip(foundTrip);
+                        }
                     }
+                } catch (error) {
+                    console.error("Error fetching trip details:", error);
+                } finally {
+                    setIsLoading(false);
                 }
+            } else if (!user) {
+                setIsLoading(false);
             }
-            setIsLoading(false);
         }
         fetchTripDetails();
     }, [user, id]);
 
   if (isLoading) {
-    return <div className="flex justify-center items-center"><Loader2 className="h-10 w-10 animate-spin" /></div>
+    return <div className="flex justify-center items-center py-20"><Loader2 className="h-10 w-10 animate-spin" /></div>
   }
   
   if (!trip) {
     return (
         <div className="text-center">
             <h2 className="text-2xl font-bold">Trip not found</h2>
-            <p className="text-muted-foreground">This booking could not be found in your account.</p>
+            <p className="text-muted-foreground">This trip or booking could not be found in your account.</p>
             <Button asChild className="mt-4">
                 <Link href="/trips">Go to My Trips</Link>
             </Button>
@@ -185,7 +197,7 @@ export default function TripDetailPage() {
                     <CardDescription>All the places you've been and are going to.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Image src="https://picsum.photos/800/600" data-ai-hint="city map" width={800} height={600} className="rounded-md" alt="Map of Paris"/>
+                    <Image src={`https://picsum.photos/seed/${getTripLocation(trip)}/800/600`} data-ai-hint="city map" width={800} height={600} className="rounded-md" alt={`Map of ${getTripLocation(trip)}`}/>
                 </CardContent>
             </Card>
             <div className="space-y-6">
@@ -245,9 +257,13 @@ export default function TripDetailPage() {
                 </CardHeader>
                 <CardContent>
                    {isPlan ? (
-                     <pre className="whitespace-pre-wrap font-body text-sm">{trip.details.itinerary || trip.details.plan}</pre>
+                     <pre className="whitespace-pre-wrap font-body text-sm bg-muted p-4 rounded-md">{trip.details.itinerary || trip.details.plan}</pre>
                    ) : (
-                    <p className="text-muted-foreground">This feature is coming soon! Our AI will soon be able to generate a detailed itinerary based on your booking details.</p>
+                    <div className="text-center text-muted-foreground p-8">
+                      <Bot className="h-12 w-12 mx-auto mb-4" />
+                      <p>This feature is coming soon!</p>
+                      <p className="text-sm">Our AI will soon be able to generate a detailed itinerary based on your booking details.</p>
+                    </div>
                    )}
                 </CardContent>
             </Card>
