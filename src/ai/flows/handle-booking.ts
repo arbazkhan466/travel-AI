@@ -106,6 +106,7 @@ const HandleBookingInputSchema = z.object({
   searchParams: z
     .record(z.any())
     .describe('The search parameters for the booking.'),
+    currency: z.string().optional().describe('The currency to use for prices, e.g., "USD", "EUR", "INR". Default to USD if not provided.')
 });
 export type HandleBookingInput = z.infer<typeof HandleBookingInputSchema>;
 
@@ -132,6 +133,7 @@ const prompt = ai.definePrompt({
   prompt: `You are a booking agent for a travel super-app. Your task is to find and return a list of available options based on the user's search criteria.
 
 Booking Type: {{{bookingType}}}
+Currency for prices: {{{currency}}}
 Search Parameters:
 {{#each searchParams}}
 - {{@key}}: {{{this}}}
@@ -148,6 +150,7 @@ Based on the booking type, find 3 relevant results.
 - For restaurants, return RestaurantResult objects.
 - For all image URLs, use a placeholder from picsum.photos.
 - For the aiHint, provide a short, two-word description of the image.
+- **Important**: All prices (price, pricePerDay, pricePerHour, fare, etc.) must be in the specified currency: {{{currency}}}.
 
 Return the final list of results in the specified JSON format.`,
 });
