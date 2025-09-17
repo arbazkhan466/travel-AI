@@ -108,7 +108,7 @@ export default function BookingsPage() {
                 return 0;
             }).filter(p => p > 0);
 
-            const max = Math.max(...prices);
+            const max = prices.length > 0 ? Math.max(...prices) : 0;
             if(max > 0) {
                 setMaxPrice(max);
                 setPriceRange([0, max]);
@@ -236,7 +236,7 @@ export default function BookingsPage() {
                   </Select>
               </div>
             </div>
-            <Tabs defaultValue="flight" className="w-full" onValueChange={(value) => { setActiveTab(value); setResults([]) }}>
+            <Tabs defaultValue="flight" className="w-full" onValueChange={(value) => { setActiveTab(value); setResults([]); setPriceRange([0, 50000]); setMaxPrice(50000); }}>
               <TabsList className="grid w-full grid-cols-3 md:grid-cols-5 lg:grid-cols-10 bg-transparent p-0">
                 {bookingCategories.map(({ name, icon: Icon, content }) => (
                   <TabsTrigger key={content} value={content} className="flex-col h-16 gap-1 text-white/70 data-[state=active]:bg-white/10 data-[state=active]:text-white data-[state=active]:shadow-inner rounded-md">
@@ -411,7 +411,7 @@ export default function BookingsPage() {
                         </CardHeader>
                         <CardContent>
                             <div className="flex gap-4 items-center">
-                                <span className="text-sm font-medium">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(priceRange[0])}</span>
+                                <span className="text-sm font-medium">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency }).format(priceRange[0])}</span>
                                 <Slider
                                     value={priceRange}
                                     onValueChange={setPriceRange}
@@ -419,7 +419,7 @@ export default function BookingsPage() {
                                     step={100}
                                     className="w-[80%]"
                                 />
-                                <span className="text-sm font-medium">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(priceRange[1])}</span>
+                                <span className="text-sm font-medium">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency }).format(priceRange[1])}</span>
                             </div>
                         </CardContent>
                     </Card>

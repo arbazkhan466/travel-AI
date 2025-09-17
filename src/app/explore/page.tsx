@@ -19,6 +19,8 @@ const stories = [
   { user: 'BeachBumBen', avatar: 'https://picsum.photos/id/1011/80/80' },
   { user: 'WanderlustEva', avatar: 'https://picsum.photos/seed/WanderlustEva/80/80' },
   { user: 'MarcoPolo', avatar: 'https://picsum.photos/seed/MarcoPolo/80/80' },
+  { user: 'GlobeTrotter', avatar: 'https://picsum.photos/seed/GlobeTrotter/80/80' },
+  { user: 'SkyScanner', avatar: 'https://picsum.photos/seed/SkyScanner/80/80' },
 ];
 
 const feedItems = [
@@ -43,6 +45,17 @@ const feedItems = [
     likes: 2304,
     comments: 213,
     location: 'Bangkok, Thailand'
+  },
+  {
+    user: 'WanderlustEva',
+    avatar: 'https://picsum.photos/seed/WanderlustEva/40/40',
+    aiHint: 'woman smiling',
+    image: 'https://picsum.photos/800/1000?random=10',
+    imageHint: 'ancient ruins',
+    caption: 'AI-Caption: Lost in the history of Rome. Every corner tells a story. 🏛️ #Rome #Italy #HistoryLover',
+    likes: 1890,
+    comments: 150,
+    location: 'Rome, Italy'
   },
 ];
 
