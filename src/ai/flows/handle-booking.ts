@@ -118,6 +118,7 @@ const HandleBookingOutputSchema = z.object({
     .describe(
       'A list of search results. The structure of each result depends on the bookingType.'
     ),
+  error: z.string().optional(),
 });
 
 
@@ -163,11 +164,20 @@ const handleBookingFlow = ai.defineFlow(
     outputSchema: HandleBookingOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
-    if (output && output.results) {
-        // Simulate saving the bookings to a database after generation.
-        await saveBookings(output.results);
+    try {
+        const {output} = await prompt(input);
+        if (output && output.results) {
+            // Simulate saving the bookings to a database after generation.
+            await saveBookings(output.results);
+        }
+        return output || { results: [] };
+    } catch (e: any) {
+        console.error(e);
+        if (e.message.includes('503 Service Unavailable') || e.message.includes('overloaded')) {
+            return { results: [], error: "The booking service is temporarily overloaded. Please try again in a few moments." };
+        }
+        // For other errors, you might want to return a more generic error message
+        return { results: [], error: "An unexpected error occurred while searching for bookings." };
     }
-    return output!;
   }
 );
