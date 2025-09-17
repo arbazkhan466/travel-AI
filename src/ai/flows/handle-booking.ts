@@ -75,7 +75,7 @@ const BikeResultSchema = z.object({
     company: z.string().describe("The rental company."),
     pricePerHour: z.string().describe("The rental price per hour."),
     location: z.string().describe("The pickup location."),
-    imageUrl: ztoISOString().describe("A placeholder image URL for the bike."),
+    imageUrl: z.string().describe("A placeholder image URL for the bike."),
     aiHint: z.string().describe('An AI hint for the image, e.g., "scooter bike".'),
 });
 
