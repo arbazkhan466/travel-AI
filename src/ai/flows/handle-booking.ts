@@ -48,7 +48,7 @@ const TrainResultSchema = z.object({
     departureStation: z.string().describe("The departure station."),
     arrivalStation: z.string().describe("The arrival station."),
     departureTime: z.string().describe("The departure time."),
-    arrivalTime: z.string().describe("The arrival time."),
+    arrivalTime: z-string().describe("The arrival time."),
     price: z.string().describe("The price of the ticket."),
     duration: z.string().describe("The total journey duration."),
 });
@@ -89,11 +89,62 @@ const RestaurantResultSchema = z.object({
     aiHint: z.string().describe('An AI hint for the image, e.g., "restaurant interior".'),
 });
 
+const BookingTypeSchema = z.enum([ "hotel", "flight", "car", "restaurant", "train", "bus", "metro", "bike", "activities", "packages" ]);
+const AnyResultSchema = z.union([HotelResultSchema, FlightResultSchema, CarResultSchema, TrainResultSchema, BusResultSchema, MetroResultSchema, BikeResultSchema, RestaurantResultSchema]);
+
+
+// This is the tool that simulates calling a real booking API.
+// A developer would replace the logic inside this async function
+// with actual calls to a third-party service like Skyscanner, Expedia, etc.
+const findBookings = ai.defineTool(
+    {
+        name: 'findBookings',
+        description: 'Searches for and returns a list of bookings (flights, hotels, etc.) based on user criteria.',
+        inputSchema: z.object({
+            bookingType: BookingTypeSchema.describe("The type of booking to search for."),
+            searchParams: z.record(z.any()).describe("A record of search parameters, like dates, locations, etc."),
+            currency: z.string().optional().describe("The currency for prices."),
+        }),
+        outputSchema: z.object({
+            results: z.array(AnyResultSchema).describe('A list of search results matching the criteria.')
+        }),
+    },
+    async (input) => {
+        // In a real-world scenario, this is where you would call a
+        // third-party API based on input.bookingType.
+        // For this prototype, we'll return mock data.
+        console.log(`Simulating API call for ${input.bookingType} with params:`, input.searchParams);
+        
+        const currencySymbol = input.currency === 'USD' ? '$' : input.currency === 'EUR' ? '€' : '₹';
+
+        // Return 3 mock results based on booking type
+        if (input.bookingType === 'flight') {
+            return {
+                results: [
+                    { airline: 'IndiGo', flightNumber: '6E 204', from: 'DEL', to: 'BOM', departureTime: '10:45', arrivalTime: '12:55', duration: '2h 10m', stops: 0, price: `${currencySymbol}4,500` },
+                    { airline: 'Vistara', flightNumber: 'UK 945', from: 'DEL', to: 'BOM', departureTime: '11:30', arrivalTime: '13:40', duration: '2h 10m', stops: 0, price: `${currencySymbol}5,200` },
+                    { airline: 'Air India', flightNumber: 'AI 805', from: 'DEL', to: 'BOM', departureTime: '14:00', arrivalTime: '16:15', duration: '2h 15m', stops: 0, price: `${currencySymbol}4,850` },
+                ]
+            };
+        }
+        if (input.bookingType === 'hotel') {
+             return {
+                results: [
+                    { name: 'The Taj Mahal Palace', price: `${currencySymbol}18,000/night`, rating: 4.9, amenities: ['Pool', 'Spa', 'Free WiFi'], imageUrl: 'https://picsum.photos/seed/taj-mahal-palace/400/300', aiHint: 'luxury hotel exterior' },
+                    { name: 'Trident, Nariman Point', price: `${currencySymbol}15,500/night`, rating: 4.8, amenities: ['Ocean View', 'Gym', 'Restaurant'], imageUrl: 'https://picsum.photos/seed/trident-mumbai/400/300', aiHint: 'modern hotel sea' },
+                    { name: 'The Oberoi, Mumbai', price: `${currencySymbol}17,000/night`, rating: 4.8, amenities: ['24-hour service', 'Bar', 'Pool'], imageUrl: 'https://picsum.photos/seed/oberoi-mumbai/400/300', aiHint: 'hotel lobby interior' },
+                ]
+            };
+        }
+         // Add more mock data for other types as needed
+        return { results: [] };
+    }
+);
+
+
 export type HandleBookingInput = z.infer<typeof HandleBookingInputSchema>;
 const HandleBookingInputSchema = z.object({
-  bookingType: z
-    .enum([ "hotel", "flight", "car", "restaurant", "train", "bus", "metro", "bike", "activities", "packages" ])
-    .describe(
+  bookingType: BookingTypeSchema.describe(
       'The type of booking, e.g., "hotel", "flight", "car", "restaurant".'
     ),
   searchParams: z
@@ -105,7 +156,7 @@ const HandleBookingInputSchema = z.object({
 export type HandleBookingOutput = z.infer<typeof HandleBookingOutputSchema>;
 const HandleBookingOutputSchema = z.object({
   results: z
-    .array(z.union([HotelResultSchema, FlightResultSchema, CarResultSchema, TrainResultSchema, BusResultSchema, MetroResultSchema, BikeResultSchema, RestaurantResultSchema])) // Extend with other result types as needed
+    .array(AnyResultSchema)
     .describe(
       'A list of search results. The structure of each result depends on the bookingType.'
     ),
@@ -121,9 +172,10 @@ export async function handleBooking(
 
 const prompt = ai.definePrompt({
   name: 'handleBookingPrompt',
-  input: {schema: HandleBookingInputSchema},
-  output: {schema: HandleBookingOutputSchema},
-  prompt: `You are a booking agent for a travel super-app. Your task is to find and return a list of available options based on the user's search criteria.
+  tools: [findBookings],
+  prompt: `You are a booking agent for a travel super-app. Your task is to use the findBookings tool to find available options based on the user's search criteria.
+  
+Do not make up results. Only use the results provided by the findBookings tool.
 
 Booking Type: {{{bookingType}}}
 Currency for prices: {{#if currency}}{{{currency}}}{{else}}USD{{/if}}
@@ -132,20 +184,9 @@ Search Parameters:
 - {{@key}}: {{{this}}}
 {{/each}}
 
-Based on the booking type, find 3 relevant results.
-- For hotels, return HotelResult objects.
-- For flights, return FlightResult objects.
-- For cars, return CarResult objects.
-- For trains, return TrainResult objects.
-- For buses, return BusResult objects.
-- For metro, return MetroResult objects.
-- For bikes, return BikeResult objects.
-- For restaurants, return RestaurantResult objects.
-- For all image URLs, use a placeholder from picsum.photos.
-- For the aiHint, provide a short, two-word description of the image.
-- **Important**: All prices (price, pricePerDay, pricePerHour, fare, etc.) must be in the specified currency: {{#if currency}}{{{currency}}}{{else}}USD{{/if}}.
-
-Return the final list of results in the specified JSON format.`,
+Call the findBookings tool with the exact bookingType, searchParams, and currency provided.
+Return the results from the tool directly.
+`,
 });
 
 const handleBookingFlow = ai.defineFlow(
@@ -154,10 +195,18 @@ const handleBookingFlow = ai.defineFlow(
     inputSchema: HandleBookingInputSchema,
     outputSchema: HandleBookingOutputSchema,
   },
-  async input => {
+  async (input) => {
     try {
-        const {output} = await prompt(input);
-        return output || { results: [] };
+        const llmResponse = await prompt(input);
+        const toolResponse = llmResponse.toolRequest?.tool?.('findBookings');
+        
+        if (toolResponse?.output?.results) {
+             return { results: toolResponse.output.results };
+        }
+
+        // Fallback or error handling if the tool doesn't respond as expected
+        return { results: [], error: "Could not find any results for your search." };
+
     } catch (e: any) {
         console.error(e);
         if (e.message.includes('503 Service Unavailable') || e.message.includes('overloaded')) {
@@ -168,3 +217,5 @@ const handleBookingFlow = ai.defineFlow(
     }
   }
 );
+
+    
