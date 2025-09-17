@@ -1,6 +1,9 @@
+
+'use client';
+
 import Link from "next/link"
 import Image from "next/image"
-import { ArrowUpRight, Plane } from "lucide-react"
+import { ArrowUpRight, Plane, Loader2 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -11,38 +14,87 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { useAuth } from "@/hooks/use-auth";
+import { useEffect, useState } from "react";
+import { getPersonalizedSuggestions, Suggestion } from "@/ai/flows/get-personalized-suggestions";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase/client";
 
-const suggestions = [
-  {
-    title: "Kyoto's Autumn Spectacle",
-    description: "Experience the vibrant colors of autumn in Japan's ancient capital. A perfect blend of culture and nature.",
-    image: "https://picsum.photos/600/400?random=1",
-    aiHint: "japan temple",
-    tag: "Seasonal",
-  },
-  {
-    title: "Adventure in Patagonia",
-    description: "For the thrill-seekers. Hike through breathtaking landscapes and witness stunning glaciers.",
-    image: "https://picsum.photos/600/400?random=2",
-    aiHint: "patagonia mountains",
-    tag: "For You",
-  },
-  {
-    title: "The Heart of Rome",
-    description: "Explore ancient ruins, world-class art, and indulge in authentic Italian cuisine. A timeless classic.",
-    image: "https://picsum.photos/600/400?random=3",
-    aiHint: "rome colosseum",
-    tag: "Trending",
-  },
-]
+interface UserProfile {
+    travelStyle?: string;
+    interests?: string;
+}
 
 export default function DashboardPage() {
+  const { user } = useAuth();
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(true);
+
+  useEffect(() => {
+    async function fetchSuggestions() {
+      if (user) {
+        setIsLoadingSuggestions(true);
+        let userProfile: UserProfile = {};
+
+        try {
+          const userDocRef = doc(db, "users", user.uid);
+          const userDoc = await getDoc(userDocRef);
+          if (userDoc.exists()) {
+            const data = userDoc.data();
+            userProfile = {
+              travelStyle: data.travelStyle,
+              interests: data.interests,
+            };
+          }
+        
+          const result = await getPersonalizedSuggestions({
+            travelStyle: userProfile.travelStyle || 'any',
+            interests: userProfile.interests || 'anything',
+          });
+          setSuggestions(result.suggestions);
+
+        } catch (error) {
+            console.error("Failed to fetch personalized suggestions:", error);
+            // Fallback to generic suggestions on error
+            setSuggestions([
+              {
+                title: "Kyoto's Autumn Spectacle",
+                description: "Experience the vibrant colors of autumn in Japan's ancient capital. A perfect blend of culture and nature.",
+                imageUrl: "https://picsum.photos/seed/kyoto/600/400",
+                aiHint: "japan temple",
+                tag: "Seasonal",
+              },
+              {
+                title: "Adventure in Patagonia",
+                description: "For the thrill-seekers. Hike through breathtaking landscapes and witness stunning glaciers.",
+                imageUrl: "https://picsum.photos/seed/patagonia/600/400",
+                aiHint: "patagonia mountains",
+                tag: "Adventure",
+              },
+              {
+                title: "The Heart of Rome",
+                description: "Explore ancient ruins, world-class art, and indulge in authentic Italian cuisine. A timeless classic.",
+                imageUrl: "https://picsum.photos/seed/rome/600/400",
+                aiHint: "rome colosseum",
+                tag: "Trending",
+              },
+            ]);
+        } finally {
+            setIsLoadingSuggestions(false);
+        }
+      } else {
+        setIsLoadingSuggestions(false);
+      }
+    }
+    fetchSuggestions();
+  }, [user]);
+
   return (
     <>
       <div className="flex items-center">
         <div className="flex-1">
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight font-headline">
-            Welcome back, Traveler!
+            Welcome back, {user?.displayName || 'Traveler'}!
           </h1>
           <p className="text-muted-foreground">
             Here&apos;s your launchpad for your next great adventure.
@@ -59,11 +111,27 @@ export default function DashboardPage() {
       <div className="flex flex-col gap-6">
         <section>
           <h2 className="text-xl font-semibold tracking-tight font-headline mb-4">Smart Suggestions</h2>
+          {isLoadingSuggestions ? (
+             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {[...Array(3)].map((_, i) => (
+                    <Card key={i}>
+                        <CardContent className="p-6 space-y-4">
+                           <div className="aspect-video w-full bg-muted rounded-md animate-pulse"></div>
+                           <div className="space-y-2">
+                               <div className="h-6 w-3/4 bg-muted rounded-md animate-pulse"></div>
+                               <div className="h-4 w-full bg-muted rounded-md animate-pulse"></div>
+                               <div className="h-4 w-5/6 bg-muted rounded-md animate-pulse"></div>
+                           </div>
+                        </CardContent>
+                    </Card>
+                ))}
+            </div>
+          ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {suggestions.map((trip, index) => (
               <Card key={index} className="overflow-hidden group">
                 <div className="relative h-48 w-full">
-                  <Image src={trip.image} alt={trip.title} layout="fill" objectFit="cover" data-ai-hint={trip.aiHint} />
+                  <Image src={trip.imageUrl} alt={trip.title} fill objectFit="cover" data-ai-hint={trip.aiHint} />
                   <Badge variant="default" className="absolute top-3 right-3 bg-accent text-accent-foreground">{trip.tag}</Badge>
                 </div>
                 <CardHeader>
@@ -79,6 +147,7 @@ export default function DashboardPage() {
               </Card>
             ))}
           </div>
+          )}
         </section>
 
         <section>
