@@ -2,7 +2,6 @@
 'use client';
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -15,7 +14,12 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/hooks/use-auth.tsx"
-import { Award, Camera, Shield, Star } from "lucide-react"
+import { Award, Camera, Loader2, Shield, Star } from "lucide-react"
+import { useEffect, useState } from "react"
+import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore"
+import { db } from "@/lib/firebase/client"
+import { useToast } from "@/hooks/use-toast"
+import { updateProfile } from "firebase/auth"
 
 const rewards = [
     { icon: Star, name: 'First Trip', color: 'text-yellow-500' },
@@ -26,8 +30,107 @@ const rewards = [
     { icon: Star, name: 'Frequent Flyer', color: 'text-yellow-500' },
 ]
 
+interface UserProfile {
+    displayName: string;
+    email: string;
+    photoURL: string;
+    travelStyle: string;
+    interests: string;
+}
+
 export default function ProfilePage() {
     const { user } = useAuth();
+    const { toast } = useToast();
+
+    const [profile, setProfile] = useState<Partial<UserProfile>>({
+        displayName: user?.displayName || '',
+        email: user?.email || '',
+        photoURL: user?.photoURL || '',
+        travelStyle: '',
+        interests: '',
+    });
+    const [isLoading, setIsLoading] = useState(true);
+    const [isSaving, setIsSaving] = useState(false);
+
+    useEffect(() => {
+        async function fetchUserProfile() {
+            if (user) {
+                const userDocRef = doc(db, "users", user.uid);
+                const userDoc = await getDoc(userDocRef);
+                if (userDoc.exists()) {
+                    setProfile(prev => ({ ...prev, ...userDoc.data() }));
+                }
+            }
+            setIsLoading(false);
+        }
+        fetchUserProfile();
+    }, [user]);
+
+    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const { name, value } = e.target;
+        setProfile(prev => ({ ...prev, [name]: value }));
+    };
+
+    const handleUpdateProfile = async () => {
+        if (!user) return;
+        setIsSaving(true);
+        try {
+            const userDocRef = doc(db, "users", user.uid);
+            await setDoc(userDocRef, { 
+                displayName: profile.displayName,
+                email: profile.email 
+            }, { merge: true });
+
+            if (user.displayName !== profile.displayName) {
+                await updateProfile(user, { displayName: profile.displayName });
+            }
+
+            toast({
+                title: 'Profile Updated',
+                description: 'Your personal information has been saved.',
+            });
+        } catch (error) {
+            console.error("Error updating profile: ", error);
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Could not update your profile.',
+            });
+        }
+        setIsSaving(false);
+    };
+
+    const handleSavePreferences = async () => {
+         if (!user) return;
+        setIsSaving(true);
+        try {
+            const userDocRef = doc(db, "users", user.uid);
+            await updateDoc(userDocRef, {
+                travelStyle: profile.travelStyle,
+                interests: profile.interests,
+            });
+             toast({
+                title: 'Preferences Saved',
+                description: 'Your travel preferences have been updated.',
+            });
+        } catch (error) {
+            console.error("Error saving preferences: ", error);
+             toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Could not save your preferences.',
+            });
+        }
+        setIsSaving(false);
+    };
+    
+    if (isLoading) {
+        return (
+             <div className="flex items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+        )
+    }
 
   return (
     <div className="grid gap-6 md:grid-cols-3">
@@ -41,22 +144,25 @@ export default function ProfilePage() {
           <CardContent className="space-y-4">
             <div className="flex items-center gap-4">
                 <Avatar className="h-20 w-20">
-                    <AvatarImage src={user?.photoURL || "https://picsum.photos/id/237/80/80"} data-ai-hint="user avatar" />
-                    <AvatarFallback>{user?.displayName?.[0] || user?.email?.[0]}</AvatarFallback>
+                    <AvatarImage src={profile.photoURL || "https://picsum.photos/id/237/80/80"} data-ai-hint="user avatar" />
+                    <AvatarFallback>{profile.displayName?.[0] || profile.email?.[0]}</AvatarFallback>
                 </Avatar>
                 <Button variant="outline">Change Photo</Button>
             </div>
             <div className="grid md:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                    <Label htmlFor="name">Full Name</Label>
-                    <Input id="name" defaultValue={user?.displayName || ''} />
+                    <Label htmlFor="displayName">Full Name</Label>
+                    <Input id="displayName" name="displayName" value={profile.displayName} onChange={handleInputChange} />
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="email">Email</Label>
-                    <Input id="email" type="email" defaultValue={user?.email || ''} readOnly/>
+                    <Input id="email" name="email" type="email" value={profile.email} readOnly/>
                 </div>
             </div>
-             <Button>Update Profile</Button>
+             <Button onClick={handleUpdateProfile} disabled={isSaving}>
+                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Update Profile
+            </Button>
           </CardContent>
         </Card>
         
@@ -67,14 +173,17 @@ export default function ProfilePage() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="travel-style">Travel Style</Label>
-              <Input id="travel-style" placeholder="e.g., Backpacking, Luxury, Family, Adventure" />
+              <Label htmlFor="travelStyle">Travel Style</Label>
+              <Input id="travelStyle" name="travelStyle" placeholder="e.g., Backpacking, Luxury, Family, Adventure" value={profile.travelStyle} onChange={handleInputChange} />
             </div>
              <div className="space-y-2">
               <Label htmlFor="interests">Interests</Label>
-              <Textarea id="interests" placeholder="e.g., Hiking, museums, food tours, photography, beaches" />
+              <Textarea id="interests" name="interests" placeholder="e.g., Hiking, museums, food tours, photography, beaches" value={profile.interests} onChange={handleInputChange} />
             </div>
-            <Button>Save Preferences</Button>
+            <Button onClick={handleSavePreferences} disabled={isSaving}>
+                 {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save Preferences
+            </Button>
           </CardContent>
         </Card>
       </div>
