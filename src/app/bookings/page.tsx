@@ -1,7 +1,7 @@
 
 'use client'
 
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
 import { Plane, Hotel, Car, Train, Bus, Bike, Utensils, Ticket, Sailboat, Package, MountainSnow, Search, Calendar, User, MapPin, TramFront, Star, Loader2, Clock, Users, IndianRupee, Map, Tag, CircleDollarSign } from 'lucide-react';
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { format } from "date-fns";
 import { handleBooking, HandleBookingInput, HandleBookingOutput } from "@/ai/flows/handle-booking";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
+import { Slider } from "@/components/ui/slider";
 
 const bookingCategories = [
   { name: 'Flights', icon: Plane, content: 'flight' },
@@ -60,7 +61,54 @@ export default function BookingsPage() {
     const [results, setResults] = useState<HandleBookingOutput['results']>([]);
     const [activeTab, setActiveTab] = useState<string>('flight');
     const { toast } = useToast();
-    const [currency, setCurrency] = useState<string>('');
+    const [currency, setCurrency] = useState<string>('INR');
+    const [priceRange, setPriceRange] = useState([0, 50000]);
+    const [maxPrice, setMaxPrice] = useState(50000);
+
+    const filteredResults = useMemo(() => {
+        return results.filter(item => {
+            let priceStr: string | undefined;
+
+            if ('price' in item) priceStr = item.price;
+            else if ('pricePerDay' in item) priceStr = item.pricePerDay;
+            else if ('pricePerHour' in item) priceStr = item.pricePerHour;
+            else if ('fare' in item) priceStr = item.fare;
+            
+            if (priceStr) {
+                const price = parseFloat(priceStr.replace(/[^0-9.-]+/g,""));
+                return price >= priceRange[0] && price <= priceRange[1];
+            }
+
+            if ('priceRange' in item) { // For restaurants
+                return true; // No price filtering for restaurants for now
+            }
+            
+            return true;
+        });
+    }, [results, priceRange]);
+
+    useEffect(() => {
+        if (results.length > 0) {
+            const prices = results.map(item => {
+                let priceStr: string | undefined;
+                if ('price' in item) priceStr = item.price;
+                else if ('pricePerDay' in item) priceStr = item.pricePerDay;
+                else if ('pricePerHour' in item) priceStr = item.pricePerHour;
+                else if ('fare' in item) priceStr = item.fare;
+
+                if (priceStr) {
+                    return parseFloat(priceStr.replace(/[^0-9.-]+/g,""));
+                }
+                return 0;
+            }).filter(p => p > 0);
+
+            const max = Math.max(...prices);
+            if(max > 0) {
+                setMaxPrice(max);
+                setPriceRange([0, max]);
+            }
+        }
+    }, [results]);
 
 
     async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
@@ -74,14 +122,23 @@ export default function BookingsPage() {
         let searchParams: Record<string, any> = {};
 
         for (const [key, value] of formData.entries()) {
-            if (key !== 'bookingType' && key !== 'currency' && value) {
+            if (key !== 'bookingType' && value) {
                 searchParams[key] = value;
             }
         }
         
         try {
             const response = await handleBooking({ bookingType, searchParams, currency });
-            setResults(response.results);
+            if (response.error) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Search Failed',
+                    description: response.error,
+                });
+                setResults([]);
+            } else {
+                setResults(response.results);
+            }
         } catch (error) {
             console.error("Booking failed:", error);
             toast({
@@ -114,7 +171,7 @@ export default function BookingsPage() {
             <div className="flex justify-end mb-4">
               <div className="flex items-center gap-2">
                   <Label htmlFor="currency">Currency</Label>
-                   <Select onValueChange={setCurrency}>
+                   <Select value={currency} onValueChange={setCurrency}>
                       <SelectTrigger className="bg-white/10 border-white/20 w-[120px]">
                           <SelectValue placeholder="Currency" />
                       </SelectTrigger>
@@ -292,11 +349,29 @@ export default function BookingsPage() {
             </div>
         )}
         
-        {results.length > 0 && (
+        {results.length > 0 && !isLoading && (
             <div className="mt-8">
-                <h2 className="text-3xl font-bold font-headline mb-4">Search Results</h2>
+                 <Card className="mb-6 bg-white/5 border-white/10 backdrop-blur-sm">
+                    <CardHeader>
+                        <CardTitle>Filter by Price</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="flex gap-4 items-center">
+                            <span className="text-sm">₹{priceRange[0]}</span>
+                            <Slider
+                                value={priceRange}
+                                onValueChange={setPriceRange}
+                                max={maxPrice}
+                                step={100}
+                                className="w-[80%]"
+                            />
+                            <span className="text-sm">₹{priceRange[1]}</span>
+                        </div>
+                    </CardContent>
+                </Card>
+                <h2 className="text-3xl font-bold font-headline mb-4">Search Results ({filteredResults.length})</h2>
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {results.map((item, index) => {
+                    {filteredResults.map((item, index) => {
                        if (activeTab === 'hotel' && 'amenities' in item) {
                             return (
                                 <Card key={index} className="bg-white/5 border-white/10 backdrop-blur-sm text-white overflow-hidden">
