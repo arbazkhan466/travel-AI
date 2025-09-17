@@ -1,22 +1,20 @@
+
+'use client';
+
 import Image from "next/image"
 import {
   Bot,
   CalendarDays,
-  Camera,
   CheckCircle2,
   ChevronLeft,
-  Coins,
   Download,
   Leaf,
+  Loader2,
   MapPin,
   Share2,
-  User,
-  Users,
   WifiOff,
 } from "lucide-react"
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -30,72 +28,132 @@ import { Separator } from "@/components/ui/separator"
 import { Switch } from "@/components/ui/switch"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import Link from "next/link"
+import { useAuth } from "@/hooks/use-auth";
+import { useEffect, useState } from "react";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase/client";
+import { useParams } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
 
-const trip = {
-  id: 1,
-  title: "Parisian Dreams",
-  destination: "Paris, France",
-  dates: "Oct 15 - Oct 22, 2024",
-  image: "https://picsum.photos/1600/400",
-  aiHint: "paris skyline",
+interface Booking {
+  id: string;
+  type: string;
+  details: any;
+  bookingDate: string;
+  status: 'Confirmed' | 'Cancelled' | 'Upcoming';
+}
+
+const getTripTitle = (booking: Booking | null) => {
+    if (!booking) return 'Loading trip...';
+    switch (booking.type) {
+        case 'flight':
+            return `Flight: ${booking.details.from} to ${booking.details.to}`;
+        case 'hotel':
+            return booking.details.name;
+        case 'car':
+            return `Car Rental: ${booking.details.name}`;
+        case 'train':
+            return `Train: ${booking.details.departureStation} to ${booking.details.arrivalStation}`;
+        case 'bus':
+            return `Bus from ${booking.details.departure.split(' at ')[0]} to ${booking.details.arrival.split(' at ')[0]}`;
+        default:
+            return `Booking Details`;
+    }
 };
 
-const itinerary = `
-**Day 1: Arrival and Montmartre**
-- Arrive at Charles de Gaulle Airport (CDG).
-- Check into your hotel in Le Marais.
-- Afternoon: Explore the charming streets of Montmartre.
-- Evening: Visit the Sacré-Cœur Basilica for sunset views and have dinner at a local bistro.
+const getTripImage = (booking: Booking | null) => {
+    if (!booking) return "https://picsum.photos/1600/400";
+    return booking.details.imageUrl || `https://picsum.photos/seed/${booking.id}/1600/400`;
+}
 
-**Day 2: Art and History**
-- Morning: Visit the Louvre Museum (pre-book tickets!). See the Mona Lisa and Venus de Milo.
-- Afternoon: Stroll through the Tuileries Garden to Place de la Concorde.
-- Evening: Enjoy a relaxing dinner cruise on the Seine River.
+const getTripAiHint = (booking: Booking | null) => {
+    if (!booking) return 'travel background';
+    return booking.details.aiHint || 'travel image';
+}
 
-... (rest of the itinerary)
-`
+export default function TripDetailPage() {
+    const { user } = useAuth();
+    const params = useParams();
+    const { id } = params;
+    const [trip, setTrip] = useState<Booking | null>(null);
+    const [isLoading, setIsLoading] = useState(true);
 
-export default function TripDetailPage({ params }: { params: { id: string } }) {
+    useEffect(() => {
+        async function fetchTripDetails() {
+            if (user && id) {
+                const userDocRef = doc(db, "users", user.uid);
+                const userDoc = await getDoc(userDocRef);
+                if (userDoc.exists()) {
+                    const userData = userDoc.data();
+                    const bookings = userData.bookings as Booking[] || [];
+                    const foundTrip = bookings.find(b => b.id === id);
+                    if (foundTrip) {
+                        setTrip(foundTrip);
+                    }
+                }
+            }
+            setIsLoading(false);
+        }
+        fetchTripDetails();
+    }, [user, id]);
+
+  if (isLoading) {
+    return <div className="flex justify-center items-center"><Loader2 className="h-10 w-10 animate-spin" /></div>
+  }
+  
+  if (!trip) {
+    return (
+        <div className="text-center">
+            <h2 className="text-2xl font-bold">Trip not found</h2>
+            <p className="text-muted-foreground">This booking could not be found in your account.</p>
+            <Button asChild className="mt-4">
+                <Link href="/trips">Go to My Trips</Link>
+            </Button>
+        </div>
+    )
+  }
+
   return (
     <>
       <div className="relative h-64 w-full rounded-lg overflow-hidden mb-6">
         <Image
-          src={trip.image}
-          alt={trip.title}
-          layout="fill"
+          src={getTripImage(trip)}
+          alt={getTripTitle(trip)}
+          fill
           objectFit="cover"
           className="dark:brightness-75"
-          data-ai-hint={trip.aiHint}
+          data-ai-hint={getTripAiHint(trip)}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
         <div className="absolute bottom-6 left-6 text-white">
-          <h1 className="text-4xl font-bold font-headline">{trip.title}</h1>
+          <Badge className="mb-2">{trip.type.charAt(0).toUpperCase() + trip.type.slice(1)}</Badge>
+          <h1 className="text-4xl font-bold font-headline">{getTripTitle(trip)}</h1>
           <div className="flex items-center gap-4 mt-2">
-            <div className="flex items-center gap-2"><MapPin className="h-4 w-4"/> {trip.destination}</div>
-            <div className="flex items-center gap-2"><CalendarDays className="h-4 w-4"/> {trip.dates}</div>
+            <div className="flex items-center gap-2"><MapPin className="h-4 w-4"/> {trip.details.to || trip.details.destination || trip.details.name}</div>
+            <div className="flex items-center gap-2"><CalendarDays className="h-4 w-4"/> Booked on {new Date(trip.bookingDate).toLocaleDateString()}</div>
           </div>
         </div>
         <div className="absolute top-4 right-4 flex gap-2">
             <Button variant="secondary" size="icon"><Share2 className="h-4 w-4" /></Button>
-            <Link href="/trips"><Button variant="secondary" size="icon"><ChevronLeft className="h-4 w-4" /> Back</Button></Link>
+            <Link href="/trips"><Button variant="secondary"><ChevronLeft className="h-4 w-4 mr-2" /> Back to Trips</Button></Link>
         </div>
       </div>
       
-      <Tabs defaultValue="itinerary" className="w-full">
+      <Tabs defaultValue="details" className="w-full">
         <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="itinerary">Itinerary</TabsTrigger>
-          <TabsTrigger value="summary">Trip Summary</TabsTrigger>
-          <TabsTrigger value="group">Group Mode</TabsTrigger>
+          <TabsTrigger value="details">Booking Details</TabsTrigger>
+          <TabsTrigger value="summary">Trip Tools</TabsTrigger>
+          <TabsTrigger value="itinerary">AI Itinerary</TabsTrigger>
         </TabsList>
         
-        <TabsContent value="itinerary" className="mt-4">
+        <TabsContent value="details" className="mt-4">
           <Card>
             <CardHeader>
-              <CardTitle className="font-headline">Your AI-Generated Itinerary</CardTitle>
-              <CardDescription>A day-by-day guide to your adventure.</CardDescription>
+              <CardTitle className="font-headline">Your Booking Confirmation</CardTitle>
+              <CardDescription>All the details for your confirmed booking.</CardDescription>
             </CardHeader>
             <CardContent>
-              <pre className="whitespace-pre-wrap font-body text-sm">{itinerary}</pre>
+              <pre className="whitespace-pre-wrap font-body text-sm bg-muted p-4 rounded-md">{JSON.stringify(trip.details, null, 2)}</pre>
             </CardContent>
           </Card>
         </TabsContent>
@@ -116,8 +174,8 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
                         <CardTitle className="font-headline">Expense Tracker</CardTitle>
                     </CardHeader>
                     <CardContent>
-                        <p className="text-3xl font-bold">$1,250 / $2,000</p>
-                        <Progress value={62.5} className="mt-2" />
+                        <p className="text-3xl font-bold">$0 / $0</p>
+                        <Progress value={0} className="mt-2" />
                         <div className="flex justify-between text-sm text-muted-foreground mt-1">
                             <span>Spent</span>
                             <span>Budget</span>
@@ -133,8 +191,8 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
                         <div className="flex items-center gap-4">
                             <CheckCircle2 className="h-8 w-8 text-green-500" />
                             <div>
-                                <p className="font-bold">8 / 10 Challenges Completed</p>
-                                <p className="text-sm text-muted-foreground">You've earned the 'Parisian Explorer' badge!</p>
+                                <p className="font-bold">0 / 0 Challenges Completed</p>
+                                <p className="text-sm text-muted-foreground">Start a challenge on the explore page!</p>
                             </div>
                         </div>
                     </CardContent>
@@ -151,7 +209,7 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
                         <Separator />
                         <div className="flex items-center justify-between">
                             <p className="flex items-center gap-2 text-sm"><Leaf className="h-4 w-4 text-green-600"/> Your Eco-Score</p>
-                            <Badge variant="outline" className="text-green-600 border-green-600">8.5/10</Badge>
+                            <Badge variant="outline" className="text-green-600 border-green-600">N/A</Badge>
                         </div>
                         <Button className="w-full"><Download className="h-4 w-4 mr-2"/> Download Trip Diary</Button>
                     </CardContent>
@@ -159,53 +217,14 @@ export default function TripDetailPage({ params }: { params: { id: string } }) {
             </div>
         </TabsContent>
         
-        <TabsContent value="group" className="mt-4">
+        <TabsContent value="itinerary" className="mt-4">
             <Card>
                 <CardHeader>
-                    <CardTitle className="font-headline">Group Travel: The Parisian Crew</CardTitle>
-                    <CardDescription>Manage your group trip details here.</CardDescription>
+                    <CardTitle className="font-headline">AI-Generated Itinerary</CardTitle>
+                    <CardDescription>A suggested day-by-day guide for your trip location.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="mb-6">
-                        <h3 className="font-semibold mb-2">Group Members (4)</h3>
-                        <div className="flex items-center space-x-4">
-                            <Avatar>
-                                <AvatarImage src="https://picsum.photos/id/237/40/40" data-ai-hint="user avatar"/>
-                                <AvatarFallback>U</AvatarFallback>
-                            </Avatar>
-                            <Avatar>
-                                <AvatarImage src="https://picsum.photos/id/238/40/40" data-ai-hint="user avatar"/>
-                                <AvatarFallback>A</AvatarFallback>
-                            </Avatar>
-                            <Avatar>
-                                <AvatarImage src="https://picsum.photos/id/239/40/40" data-ai-hint="user avatar"/>
-                                <AvatarFallback>L</AvatarFallback>
-                            </Avatar>
-                            <Avatar>
-                                <AvatarImage src="https://picsum.photos/id/240/40/40" data-ai-hint="user avatar"/>
-                                <AvatarFallback>M</AvatarFallback>
-                            </Avatar>
-                        </div>
-                    </div>
-                     <Separator className="my-6"/>
-                     <div className="space-y-4">
-                        <Button className="w-full md:w-auto"><MapPin className="h-4 w-4 mr-2"/> Start Live Group Tracking</Button>
-                        <div className="flex items-center justify-between rounded-lg border p-4">
-                            <div>
-                                <h4 className="font-semibold">'View Only' Mode</h4>
-                                <p className="text-sm text-muted-foreground">For parents/guardians to track progress.</p>
-                            </div>
-                            <Switch />
-                        </div>
-                         <div>
-                            <h3 className="font-semibold mb-2">Group Challenges</h3>
-                            <ul className="list-disc list-inside space-y-1 text-sm">
-                                <li><span className="font-medium">[In Progress]</span> Eiffel Tower Photo Hunt</li>
-                                <li><span className="font-medium">[Completed]</span> Best Croissant Taste Test</li>
-                                <li><span className="font-medium">[Not Started]</span> Louvre Scavenger Hunt</li>
-                            </ul>
-                        </div>
-                     </div>
+                   <p className="text-muted-foreground">This feature is coming soon! Our AI will soon be able to generate a detailed itinerary based on your booking details.</p>
                 </CardContent>
             </Card>
         </TabsContent>
