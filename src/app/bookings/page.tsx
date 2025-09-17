@@ -60,6 +60,8 @@ export default function BookingsPage() {
     const [results, setResults] = useState<HandleBookingOutput['results']>([]);
     const [activeTab, setActiveTab] = useState<string>('flight');
     const { toast } = useToast();
+    const [currency, setCurrency] = useState<string>('');
+
 
     async function handleSearch(event: React.FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -68,7 +70,6 @@ export default function BookingsPage() {
 
         const formData = new FormData(event.currentTarget);
         const bookingType = formData.get('bookingType') as HandleBookingInput['bookingType'];
-        const currency = formData.get('currency') as string;
         
         let searchParams: Record<string, any> = {};
 
@@ -113,7 +114,7 @@ export default function BookingsPage() {
             <div className="flex justify-end mb-4">
               <div className="flex items-center gap-2">
                   <Label htmlFor="currency">Currency</Label>
-                   <Select name="currency" form="bookingForm">
+                   <Select onValueChange={setCurrency}>
                       <SelectTrigger className="bg-white/10 border-white/20 w-[120px]">
                           <SelectValue placeholder="Currency" />
                       </SelectTrigger>
@@ -137,7 +138,7 @@ export default function BookingsPage() {
               
               <div className="mt-6">
                 <TabsContent value="flight">
-                    <form id="bookingForm" onSubmit={handleSearch} className="space-y-4">
+                    <form onSubmit={handleSearch} className="space-y-4">
                        <input type="hidden" name="bookingType" value="flight" />
                         <div className="grid md:grid-cols-2 gap-4">
                             <div className="space-y-2"><Label>From</Label><Input name="from" placeholder="e.g. New York (JFK)" className="bg-white/10 border-white/20" /></div>
