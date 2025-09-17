@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import Image from "next/image";
-import { Plane, Hotel, Car, Train, Bus, Bike, Utensils, Ticket, Sailboat, Package, MountainSnow, Search, Calendar, User, MapPin, TramFront, Star, Loader2, Clock, Users, IndianRupee, Map, Tag, CircleDollarSign } from 'lucide-react';
+import { Plane, Hotel, Car, Train, Bus, Bike, Utensils, Ticket, Sailboat, Package, MountainSnow, Search, Calendar, User, MapPin, TramFront, Star, Loader2, Clock, Users, IndianRupee, Map, Tag, CircleDollarSign, CheckCircle } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import { handleBooking, HandleBookingInput, HandleBookingOutput } from "@/ai/flo
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Slider } from "@/components/ui/slider";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
 const bookingCategories = [
   { name: 'Flights', icon: Plane, content: 'flight' },
@@ -30,6 +31,8 @@ const bookingCategories = [
   { name: 'Activities', icon: MountainSnow, content: 'activities' },
   { name: 'Packages', icon: Package, content: 'packages' },
 ];
+
+type BookingItem = HandleBookingOutput['results'][0];
 
 const DatePicker = ({name}: {name?: string}) => {
     const [date, setDate] = useState<Date>()
@@ -64,6 +67,9 @@ export default function BookingsPage() {
     const [currency, setCurrency] = useState<string>('INR');
     const [priceRange, setPriceRange] = useState([0, 50000]);
     const [maxPrice, setMaxPrice] = useState(50000);
+    const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
+    const [selectedBooking, setSelectedBooking] = useState<BookingItem | null>(null);
+    const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
     const filteredResults = useMemo(() => {
         return results.filter(item => {
@@ -106,6 +112,9 @@ export default function BookingsPage() {
             if(max > 0) {
                 setMaxPrice(max);
                 setPriceRange([0, max]);
+            } else {
+                setMaxPrice(50000);
+                setPriceRange([0, 50000]);
             }
         }
     }, [results]);
@@ -151,14 +160,58 @@ export default function BookingsPage() {
         }
     }
     
-    const handleBookNow = (itemName: string) => {
+    const handleBookNow = (item: BookingItem) => {
+        setSelectedBooking(item);
+        setIsPaymentDialogOpen(true);
+    }
+    
+    const handlePayment = async () => {
+        if (!selectedBooking) return;
+        setIsProcessingPayment(true);
+        // Simulate payment processing
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        setIsProcessingPayment(false);
+        setIsPaymentDialogOpen(false);
+        
+        let itemName = 'your booking';
+        if ('name' in selectedBooking) itemName = selectedBooking.name;
+        else if ('airline' in selectedBooking) itemName = `${selectedBooking.airline} ${selectedBooking.flightNumber}`;
+        else if ('trainName' in selectedBooking) itemName = selectedBooking.trainName;
+
         toast({
-            title: 'Booking In Progress...',
-            description: `We are processing your booking for ${itemName}. You will be redirected shortly.`,
+            title: 'Booking Confirmed!',
+            description: (
+                <div className="flex items-center gap-2">
+                    <CheckCircle className="h-5 w-5 text-green-500" />
+                    <span>Your booking for {itemName} is confirmed.</span>
+                </div>
+            ),
         });
     }
 
+    const getBookingPrice = (item: BookingItem | null) => {
+        if (!item) return 'N/A';
+        if ('price' in item) return item.price;
+        if ('pricePerDay' in item) return item.pricePerDay;
+        if ('pricePerHour' in item) return item.pricePerHour;
+        if ('fare' in item) return item.fare;
+        if ('priceRange' in item) return item.priceRange; // For restaurants, could be '$$'
+        return 'N/A';
+    }
+    
+    const getBookingName = (item: BookingItem | null) => {
+        if (!item) return '';
+        if ('name' in item) return item.name;
+        if ('airline' in item) return `${item.airline} ${item.flightNumber}`;
+        if ('trainName' in item) return item.trainName;
+        if ('operator' in item) return `${item.operator} Bus`;
+        if ('line' in item) return `Metro: ${item.line}`;
+        return 'Booking';
+    }
+
+
   return (
+    <>
     <div className="text-white min-h-full explore-bg p-4 md:p-0">
       <div className="container mx-auto">
         <div className="text-center py-12">
@@ -351,24 +404,26 @@ export default function BookingsPage() {
         
         {results.length > 0 && !isLoading && (
             <div className="mt-8">
-                 <Card className="mb-6 bg-white/5 border-white/10 backdrop-blur-sm">
-                    <CardHeader>
-                        <CardTitle>Filter by Price</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="flex gap-4 items-center">
-                            <span className="text-sm">₹{priceRange[0]}</span>
-                            <Slider
-                                value={priceRange}
-                                onValueChange={setPriceRange}
-                                max={maxPrice}
-                                step={100}
-                                className="w-[80%]"
-                            />
-                            <span className="text-sm">₹{priceRange[1]}</span>
-                        </div>
-                    </CardContent>
-                </Card>
+                {activeTab !== 'restaurant' && (
+                    <Card className="mb-6 bg-white/5 border-white/10 backdrop-blur-sm">
+                        <CardHeader>
+                            <CardTitle>Filter by Price</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="flex gap-4 items-center">
+                                <span className="text-sm font-medium">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(priceRange[0])}</span>
+                                <Slider
+                                    value={priceRange}
+                                    onValueChange={setPriceRange}
+                                    max={maxPrice}
+                                    step={100}
+                                    className="w-[80%]"
+                                />
+                                <span className="text-sm font-medium">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(priceRange[1])}</span>
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
                 <h2 className="text-3xl font-bold font-headline mb-4">Search Results ({filteredResults.length})</h2>
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {filteredResults.map((item, index) => {
@@ -393,7 +448,7 @@ export default function BookingsPage() {
                                         </div>
                                     </CardContent>
                                     <CardFooter>
-                                        <Button onClick={() => handleBookNow(item.name)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Book Now</Button>
+                                        <Button onClick={() => handleBookNow(item)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Book Now</Button>
                                     </CardFooter>
                                 </Card>
                             )
@@ -413,7 +468,7 @@ export default function BookingsPage() {
                                         <p className="text-2xl font-bold text-center">{item.price}</p>
                                     </CardContent>
                                      <CardFooter>
-                                        <Button onClick={() => handleBookNow(`${item.airline} ${item.flightNumber}`)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Book Now</Button>
+                                        <Button onClick={() => handleBookNow(item)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Book Now</Button>
                                     </CardFooter>
                                 </Card>
                             )
@@ -429,7 +484,7 @@ export default function BookingsPage() {
                                         </CardDescription>
                                     </CardHeader>
                                     <CardContent><p className="text-xl font-bold">{item.pricePerDay}</p></CardContent>
-                                    <CardFooter><Button onClick={() => handleBookNow(item.name)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Book Now</Button></CardFooter>
+                                    <CardFooter><Button onClick={() => handleBookNow(item)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Book Now</Button></CardFooter>
                                 </Card>
                             )
                         } else if (activeTab === 'train' && 'trainNumber' in item) {
@@ -447,7 +502,7 @@ export default function BookingsPage() {
                                         </div>
                                         <p className="text-2xl font-bold text-center">{item.price}</p>
                                     </CardContent>
-                                    <CardFooter><Button onClick={() => handleBookNow(item.trainName)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Book Now</Button></CardFooter>
+                                    <CardFooter><Button onClick={() => handleBookNow(item)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Book Now</Button></CardFooter>
                                 </Card>
                             )
                         } else if (activeTab === 'bus' && 'operator' in item) {
@@ -468,7 +523,7 @@ export default function BookingsPage() {
                                         </div>
                                         <p className="text-2xl font-bold text-center">{item.price}</p>
                                     </CardContent>
-                                    <CardFooter><Button onClick={() => handleBookNow(`${item.operator} bus`)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Book Now</Button></CardFooter>
+                                    <CardFooter><Button onClick={() => handleBookNow(item)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Book Now</Button></CardFooter>
                                 </Card>
                             )
                         } else if (activeTab === 'metro' && 'fromStation' in item) {
@@ -482,7 +537,7 @@ export default function BookingsPage() {
                                         <div><p className="text-xs text-white/60">Fare</p><p className="text-xl font-bold">{item.fare}</p></div>
                                         <div><p className="text-xs text-white/60">Duration</p><p className="text-xl font-bold">{item.duration}</p></div>
                                     </CardContent>
-                                    <CardFooter><Button onClick={() => handleBookNow(`Metro ticket on ${item.line}`)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Buy Ticket</Button></CardFooter>
+                                    <CardFooter><Button onClick={() => handleBookNow(item)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Buy Ticket</Button></CardFooter>
                                 </Card>
                             )
                         } else if (activeTab === 'bike' && 'pricePerHour' in item) {
@@ -497,7 +552,7 @@ export default function BookingsPage() {
                                         </CardDescription>
                                     </CardHeader>
                                     <CardContent><p className="text-xl font-bold">{item.pricePerHour}</p></CardContent>
-                                    <CardFooter><Button onClick={() => handleBookNow(item.name)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Rent Now</Button></CardFooter>
+                                    <CardFooter><Button onClick={() => handleBookNow(item)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Rent Now</Button></CardFooter>
                                 </Card>
                             )
                         } else if (activeTab === 'restaurant' && 'cuisine' in item) {
@@ -512,7 +567,7 @@ export default function BookingsPage() {
                                         </CardDescription>
                                     </CardHeader>
                                     <CardContent><p className="text-xl font-bold">{item.priceRange}</p></CardContent>
-                                    <CardFooter><Button onClick={() => handleBookNow(item.name)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Reserve Table</Button></CardFooter>
+                                    <CardFooter><Button onClick={() => handleBookNow(item)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Reserve Table</Button></CardFooter>
                                 </Card>
                             )
                         }
@@ -524,5 +579,43 @@ export default function BookingsPage() {
 
       </div>
     </div>
+    <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
+        <DialogContent className="sm:max-w-[425px] bg-gray-900 border-white/10 text-white">
+            <DialogHeader>
+                <DialogTitle className="font-headline text-2xl">Complete Your Booking</DialogTitle>
+                <DialogDescription className="text-white/70">
+                    Finalize payment for {getBookingName(selectedBooking)}.
+                </DialogDescription>
+            </DialogHeader>
+            <div className="py-4">
+                <div className="bg-white/10 rounded-lg p-6 flex flex-col items-center text-center">
+                    <p className="text-white/80">Scan to pay with any UPI app</p>
+                    <div className="w-48 h-48 bg-white my-4 flex items-center justify-center rounded-md">
+                        {/* Placeholder for QR Code */}
+                        <Image src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=roam-ai@mock&pn=RoamAI&am=1" width={150} height={150} alt="UPI QR Code" data-ai-hint="qr code" />
+                    </div>
+                    <p className="font-bold text-2xl">{getBookingPrice(selectedBooking)}</p>
+                    <div className="w-full flex items-center my-4">
+                        <div className="flex-grow border-t border-white/20"></div>
+                        <span className="flex-shrink mx-4 text-white/60 text-sm">OR</span>
+                        <div className="flex-grow border-t border-white/20"></div>
+                    </div>
+                    <Label htmlFor="upi-id" className="sr-only">UPI ID</Label>
+                    <Input id="upi-id" placeholder="Enter your UPI ID" className="bg-white/10 border-white/20 text-center" defaultValue="traveler@upi" />
+                </div>
+            </div>
+            <DialogFooter>
+                <Button 
+                    onClick={handlePayment} 
+                    disabled={isProcessingPayment} 
+                    className="w-full h-12 bg-gradient-to-r from-green-500 to-emerald-500 text-white text-lg font-bold hover:from-green-600 hover:to-emerald-600"
+                >
+                    {isProcessingPayment ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : `Pay ${getBookingPrice(selectedBooking)}`}
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+    </>
   );
 }
+
