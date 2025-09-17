@@ -1,0 +1,63 @@
+
+'use server';
+/**
+ * @fileOverview An AI agent for generating social media post captions.
+ *
+ * - generatePostCaption - A function that generates a caption for a given photo.
+ * - GeneratePostCaptionInput - The input type for the generatePostCaption function.
+ * - GeneratePostCaptionOutput - The return type for the generatePostcaption function.
+ */
+
+import {ai} from '@/ai/genkit';
+import {z} from 'genkit';
+
+const GeneratePostCaptionInputSchema = z.object({
+  photoDataUri: z
+    .string()
+    .describe(
+      "A photo of a travel scene, as a data URI that must include a MIME type and use Base64 encoding. Expected format: 'data:<mimetype>;base64,<encoded_data>'."
+    ),
+});
+export type GeneratePostCaptionInput = z.infer<
+  typeof GeneratePostCaptionInputSchema
+>;
+
+const GeneratePostCaptionOutputSchema = z.object({
+  caption: z
+    .string()
+    .describe(
+      'A short, engaging, and relevant social media caption for the photo, including 2-3 relevant hashtags.'
+    ),
+});
+export type GeneratePostCaptionOutput = z.infer<
+  typeof GeneratePostCaptionOutputSchema
+>;
+
+export async function generatePostCaption(
+  input: GeneratePostCaptionInput
+): Promise<GeneratePostCaptionOutput> {
+  return generatePostCaptionFlow(input);
+}
+
+const prompt = ai.definePrompt({
+  name: 'generatePostCaptionPrompt',
+  input: {schema: GeneratePostCaptionInputSchema},
+  output: {schema: GeneratePostCaptionOutputSchema},
+  prompt: `You are an expert social media manager for a travel influencer. Your task is to write a short, engaging, and witty caption for a travel photo.
+
+The caption should be under 280 characters and include 2-3 relevant hashtags. Analyze the provided image and generate a caption that captures the essence of the moment.
+
+Photo: {{media url=photoDataUri}}`,
+});
+
+const generatePostCaptionFlow = ai.defineFlow(
+  {
+    name: 'generatePostCaptionFlow',
+    inputSchema: GeneratePostCaptionInputSchema,
+    outputSchema: GeneratePostCaptionOutputSchema,
+  },
+  async input => {
+    const {output} = await prompt(input);
+    return output!;
+  }
+);

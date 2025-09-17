@@ -1,9 +1,9 @@
 
 'use client'
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
-import { Heart, MessageSquare, Send, Bookmark, Star, MapPin, Users, Flame, Award, Globe, Search, Plus, Camera, Upload, X } from 'lucide-react';
+import { Heart, MessageSquare, Send, Bookmark, Star, MapPin, Users, Flame, Award, Globe, Search, Plus, Camera, Upload, X, Loader2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,14 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
+import { generatePostCaption, GeneratePostCaptionInput } from '@/ai/flows/generate-post-caption';
+import { db } from '@/lib/firebase/client';
+import { collection, addDoc, serverTimestamp, query, orderBy, getDocs } from "firebase/firestore";
+import { useAuth } from '@/hooks/use-auth';
+import { Textarea } from '@/components/ui/textarea';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
 
 const stories = [
   { user: 'You', avatar: 'https://picsum.photos/id/237/80/80', isOwn: true },
@@ -21,42 +29,6 @@ const stories = [
   { user: 'MarcoPolo', avatar: 'https://picsum.photos/seed/MarcoPolo/80/80' },
   { user: 'GlobeTrotter', avatar: 'https://picsum.photos/seed/GlobeTrotter/80/80' },
   { user: 'SkyScanner', avatar: 'https://picsum.photos/seed/SkyScanner/80/80' },
-];
-
-const feedItems = [
-  {
-    user: 'AlexRides',
-    avatar: 'https://picsum.photos/id/1025/40/40',
-    aiHint: 'dog portrait',
-    image: 'https://picsum.photos/800/1000?random=8',
-    imageHint: 'mountain landscape',
-    caption: 'AI-Caption: Conquering the peaks of Patagonia! The views were absolutely surreal. 🏔️ #Patagonia #AdventureTravel #Hiking',
-    likes: 1247,
-    comments: 89,
-    location: 'El Chaltén, Argentina'
-  },
-  {
-    user: 'CulinaryCarla',
-    avatar: 'https://picsum.photos/id/1027/40/40',
-    aiHint: 'woman portrait',
-    image: 'https://picsum.photos/800/1000?random=9',
-    imageHint: 'food market',
-    caption: 'AI-Caption: Eating my way through Bangkok. The street food here is a whole other level of delicious! 🍜 #Thailand #Foodie #StreetFood',
-    likes: 2304,
-    comments: 213,
-    location: 'Bangkok, Thailand'
-  },
-  {
-    user: 'WanderlustEva',
-    avatar: 'https://picsum.photos/seed/WanderlustEva/40/40',
-    aiHint: 'woman smiling',
-    image: 'https://picsum.photos/800/1000?random=10',
-    imageHint: 'ancient ruins',
-    caption: 'AI-Caption: Lost in the history of Rome. Every corner tells a story. 🏛️ #Rome #Italy #HistoryLover',
-    likes: 1890,
-    comments: 150,
-    location: 'Rome, Italy'
-  },
 ];
 
 const allTravelers = [
@@ -82,9 +54,91 @@ const tripSuggestions = [
 
 type Traveler = typeof allTravelers[0];
 
+type Post = {
+  id: string;
+  user: string;
+  avatar: string;
+  image: string;
+  imageHint: string;
+  caption: string;
+  likes: number;
+  comments: number;
+  location: string;
+  createdAt: any;
+}
+
+
 export default function ExplorePage() {
+    const { user } = useAuth();
+    const { toast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
     const [searchResults, setSearchResults] = useState<Traveler[]>([]);
+    
+    // Create Post State
+    const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
+    const [postStep, setPostStep] = useState<'select' | 'capture' | 'edit'>('select');
+    const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+    const [capturedImage, setCapturedImage] = useState<string | null>(null);
+    const [caption, setCaption] = useState('');
+    const [isGeneratingCaption, setIsGeneratingCaption] = useState(false);
+    const [isPosting, setIsPosting] = useState(false);
+    const [feedItems, setFeedItems] = useState<Post[]>([]);
+    const [isLoadingFeed, setIsLoadingFeed] = useState(true);
+
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const canvasRef = useRef<HTMLCanvasElement>(null);
+
+    useEffect(() => {
+        const fetchPosts = async () => {
+            setIsLoadingFeed(true);
+            try {
+                const postsQuery = query(collection(db, "posts"), orderBy("createdAt", "desc"));
+                const querySnapshot = await getDocs(postsQuery);
+                const posts: Post[] = [];
+                querySnapshot.forEach((doc) => {
+                    posts.push({ id: doc.id, ...doc.data() } as Post);
+                });
+                setFeedItems(posts);
+            } catch (error) {
+                console.error("Error fetching posts: ", error);
+                toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch feed.' });
+            } finally {
+                setIsLoadingFeed(false);
+            }
+        };
+        fetchPosts();
+    }, [toast]);
+
+
+    useEffect(() => {
+        if (postStep === 'capture') {
+            const getCameraPermission = async () => {
+              try {
+                const stream = await navigator.mediaDevices.getUserMedia({video: true});
+                setHasCameraPermission(true);
+                if (videoRef.current) {
+                  videoRef.current.srcObject = stream;
+                }
+              } catch (error) {
+                console.error('Error accessing camera:', error);
+                setHasCameraPermission(false);
+                toast({
+                  variant: 'destructive',
+                  title: 'Camera Access Denied',
+                  description: 'Please enable camera permissions in your browser settings to use this app.',
+                });
+              }
+            };
+            getCameraPermission();
+        } else {
+            // Stop camera stream when not in capture step
+            if (videoRef.current && videoRef.current.srcObject) {
+                const stream = videoRef.current.srcObject as MediaStream;
+                stream.getTracks().forEach(track => track.stop());
+                videoRef.current.srcObject = null;
+            }
+        }
+    }, [postStep, toast]);
 
     const handleSearch = (event: React.ChangeEvent<HTMLInputElement>) => {
         const term = event.target.value;
@@ -99,8 +153,93 @@ export default function ExplorePage() {
         setSearchResults(results);
     };
 
+    const handleCaptureImage = () => {
+        if (videoRef.current && canvasRef.current) {
+            const video = videoRef.current;
+            const canvas = canvasRef.current;
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            const context = canvas.getContext('2d');
+            if (context) {
+                context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
+                const dataUri = canvas.toDataURL('image/jpeg');
+                setCapturedImage(dataUri);
+                setPostStep('edit');
+            }
+        }
+    };
+    
+    const handleGenerateCaption = async () => {
+        if (!capturedImage) return;
+        setIsGeneratingCaption(true);
+        try {
+            const result = await generatePostCaption({ photoDataUri: capturedImage });
+            setCaption(result.caption);
+        } catch (error) {
+            console.error("Error generating caption:", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not generate a caption.' });
+        } finally {
+            setIsGeneratingCaption(false);
+        }
+    };
+
+    const handleCreatePost = async () => {
+        if (!capturedImage || !caption || !user) return;
+        setIsPosting(true);
+        try {
+            const newPost: Omit<Post, 'id' | 'createdAt'> = {
+                user: user.displayName || "Anonymous Traveler",
+                avatar: user.photoURL || `https://picsum.photos/seed/${user.uid}/40/40`,
+                image: capturedImage,
+                imageHint: 'travel post', // Could be improved with image analysis
+                caption: caption,
+                likes: 0,
+                comments: 0,
+                location: 'Unknown Location', // Could be added from user input or geolocation
+                // createdAt will be set by the server
+            };
+            const docRef = await addDoc(collection(db, 'posts'), {
+                ...newPost,
+                createdAt: serverTimestamp()
+            });
+
+            // Add the new post to the top of the feed locally
+            setFeedItems(prev => [{ ...newPost, id: docRef.id, createdAt: new Date() }, ...prev]);
+
+            toast({ title: 'Success!', description: 'Your post has been shared.' });
+            resetPostCreation();
+        } catch (error) {
+            console.error("Error creating post:", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not share your post.' });
+        } finally {
+            setIsPosting(false);
+        }
+    }
+
+    const resetPostCreation = () => {
+        setIsCreatePostOpen(false);
+        setPostStep('select');
+        setCapturedImage(null);
+        setCaption('');
+        setHasCameraPermission(null);
+    }
+    
+    const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (file) {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const dataUri = e.target?.result as string;
+                setCapturedImage(dataUri);
+                setPostStep('edit');
+            };
+            reader.readAsDataURL(file);
+        }
+    };
+
+
   return (
-    <Dialog>
+    <>
       <div className="text-white min-h-full explore-bg relative">
         <Tabs defaultValue="global" className="w-full">
           <TabsList className="grid w-full grid-cols-4 bg-transparent border-b border-white/10 rounded-none mb-4">
@@ -170,13 +309,26 @@ export default function ExplorePage() {
                         </Card>
 
                         {/* Reels Feed */}
+                        {isLoadingFeed ? (
+                            <div className="flex justify-center items-center py-20">
+                                <Loader2 className="h-10 w-10 animate-spin" />
+                            </div>
+                        ) : feedItems.length === 0 ? (
+                            <Card className="bg-white/5 border-white/10 backdrop-blur-sm text-center py-12">
+                                <CardHeader><CardTitle>Welcome to the Feed!</CardTitle></CardHeader>
+                                <CardContent>
+                                    <p className="text-white/70">No posts yet. Be the first to share your adventure!</p>
+                                    <Button onClick={() => setIsCreatePostOpen(true)} className="mt-4">Create First Post</Button>
+                                </CardContent>
+                            </Card>
+                        ) : (
                         <div className="space-y-6">
                             {feedItems.map((item, index) => (
-                            <Card key={index} className="bg-white/5 border-white/10 backdrop-blur-sm overflow-hidden">
+                            <Card key={item.id} className="bg-white/5 border-white/10 backdrop-blur-sm overflow-hidden">
                                 <CardContent className="p-0">
                                 <div className="flex items-center p-4">
                                     <Avatar>
-                                        <AvatarImage src={item.avatar} data-ai-hint={item.aiHint} />
+                                        <AvatarImage src={item.avatar} data-ai-hint="person portrait" />
                                         <AvatarFallback>{item.user.charAt(0)}</AvatarFallback>
                                     </Avatar>
                                     <div className="ml-3">
@@ -206,6 +358,7 @@ export default function ExplorePage() {
                             </Card>
                             ))}
                         </div>
+                        )}
                     </main>
 
                     {/* Left Column: Streaks */}
@@ -334,34 +487,89 @@ export default function ExplorePage() {
         </Tabs>
         
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
-          <DialogTrigger asChild>
-            <Button size="lg" className="rounded-full h-16 w-16 bg-primary shadow-lg shadow-primary/50 hover:bg-primary/90 flex items-center justify-center">
+           <Button size="lg" className="rounded-full h-16 w-16 bg-primary shadow-lg shadow-primary/50 hover:bg-primary/90 flex items-center justify-center" onClick={() => setIsCreatePostOpen(true)}>
               <Plus className="h-8 w-8" />
             </Button>
-          </DialogTrigger>
         </div>
       </div>
       
-      <DialogContent className="sm:max-w-[425px] bg-gray-900 border-white/10 text-white">
+    <Dialog open={isCreatePostOpen} onOpenChange={(isOpen) => { if(!isOpen) resetPostCreation()}}>
+      <DialogContent className="sm:max-w-md bg-gray-900 border-white/10 text-white">
         <DialogHeader>
           <DialogTitle className="text-xl font-headline">Create a New Post</DialogTitle>
-          <DialogDescription className="text-white/60">
-            Share your travel moments with the community.
-          </DialogDescription>
+           {postStep === 'select' && <DialogDescription className="text-white/60">Share your travel moments with the community.</DialogDescription>}
+           {postStep === 'capture' && <DialogDescription className="text-white/60">Center your subject in the frame and capture.</DialogDescription>}
+           {postStep === 'edit' && <DialogDescription className="text-white/60">Add a caption and share your post.</DialogDescription>}
         </DialogHeader>
-        <div className="grid grid-cols-2 gap-4 py-4">
-          <Button variant="outline" className="h-24 flex-col gap-2 bg-white/5 border-white/20 hover:bg-white/10 hover:text-white">
-            <Camera className="h-8 w-8" />
-            <span>Use Camera</span>
-          </Button>
-          <Button variant="outline" className="h-24 flex-col gap-2 bg-white/5 border-white/20 hover:bg-white/10 hover:text-white">
-            <Upload className="h-8 w-8" />
-            <span>Upload</span>
-          </Button>
-        </div>
+
+        {postStep === 'select' && (
+            <div className="grid grid-cols-2 gap-4 py-4">
+                <Button variant="outline" className="h-24 flex-col gap-2 bg-white/5 border-white/20 hover:bg-white/10 hover:text-white" onClick={() => setPostStep('capture')}>
+                    <Camera className="h-8 w-8" />
+                    <span>Use Camera</span>
+                </Button>
+                <Button asChild variant="outline" className="h-24 flex-col gap-2 bg-white/5 border-white/20 hover:bg-white/10 hover:text-white">
+                    <label htmlFor="upload-input">
+                        <Upload className="h-8 w-8" />
+                        <span>Upload</span>
+                        <input id="upload-input" type="file" accept="image/*" className="sr-only" onChange={handleFileSelect} />
+                    </label>
+                </Button>
+            </div>
+        )}
+
+        {postStep === 'capture' && (
+            <div className="py-4 space-y-4">
+                <div className="relative w-full aspect-video bg-black rounded-md overflow-hidden flex items-center justify-center">
+                    <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted />
+                    <canvas ref={canvasRef} className="hidden" />
+                    {hasCameraPermission === false && (
+                        <Alert variant="destructive">
+                            <AlertTitle>Camera Access Required</AlertTitle>
+                            <AlertDescription>Please allow camera access to use this feature.</AlertDescription>
+                        </Alert>
+                    )}
+                </div>
+                 <Button onClick={handleCaptureImage} disabled={!hasCameraPermission} className="w-full">
+                    <Camera className="mr-2 h-4 w-4" /> Capture Photo
+                </Button>
+                 <Button variant="ghost" onClick={() => setPostStep('select')} className="w-full">Back</Button>
+            </div>
+        )}
+
+        {postStep === 'edit' && capturedImage && (
+             <div className="py-4 space-y-4">
+                <Image src={capturedImage} width={400} height={500} alt="Captured post" className="rounded-md w-full aspect-[4/5] object-cover" />
+                <div className="relative">
+                    <Textarea 
+                        placeholder="Write a caption..." 
+                        value={caption} 
+                        onChange={(e) => setCaption(e.target.value)}
+                        className="bg-white/10 border-white/20"
+                        rows={3}
+                    />
+                     <Button 
+                        size="sm"
+                        onClick={handleGenerateCaption}
+                        disabled={isGeneratingCaption}
+                        className="absolute bottom-2 right-2 bg-purple-600 hover:bg-purple-700 text-white"
+                    >
+                        {isGeneratingCaption ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Star className="mr-2 h-4 w-4" />}
+                        AI Caption
+                    </Button>
+                </div>
+                <div className="flex gap-2">
+                    <Button variant="ghost" onClick={() => setPostStep('capture')} className="w-full">Retake</Button>
+                    <Button onClick={handleCreatePost} disabled={isPosting || !caption} className="w-full bg-primary hover:bg-primary/90">
+                        {isPosting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4" />}
+                        Share Post
+                    </Button>
+                </div>
+             </div>
+        )}
+
       </DialogContent>
     </Dialog>
+    </>
   );
 }
-
-    

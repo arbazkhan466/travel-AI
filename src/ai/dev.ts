@@ -1,3 +1,4 @@
+
 import { config } from 'dotenv';
 config();
 
@@ -6,3 +7,4 @@ import '@/ai/flows/plan-trip-with-voice-commands.ts';
 import '@/ai/flows/generate-personalized-itinerary.ts';
 import '@/ai/flows/generate-interactive-travel-plan.ts';
 import '@/ai/flows/handle-booking.ts';
+import '@/ai/flows/generate-post-caption.ts';
