@@ -1,3 +1,6 @@
+
+'use client';
+
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -11,6 +14,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { useAuth } from "@/hooks/use-auth.tsx"
 import { Award, Camera, Shield, Star } from "lucide-react"
 
 const rewards = [
@@ -23,6 +27,8 @@ const rewards = [
 ]
 
 export default function ProfilePage() {
+    const { user } = useAuth();
+
   return (
     <div className="grid gap-6 md:grid-cols-3">
       <div className="md:col-span-2 space-y-6">
@@ -35,19 +41,19 @@ export default function ProfilePage() {
           <CardContent className="space-y-4">
             <div className="flex items-center gap-4">
                 <Avatar className="h-20 w-20">
-                    <AvatarImage src="https://picsum.photos/id/237/80/80" data-ai-hint="user avatar" />
-                    <AvatarFallback>SD</AvatarFallback>
+                    <AvatarImage src={user?.photoURL || "https://picsum.photos/id/237/80/80"} data-ai-hint="user avatar" />
+                    <AvatarFallback>{user?.displayName?.[0] || user?.email?.[0]}</AvatarFallback>
                 </Avatar>
                 <Button variant="outline">Change Photo</Button>
             </div>
             <div className="grid md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                     <Label htmlFor="name">Full Name</Label>
-                    <Input id="name" defaultValue="Sofia Davis" />
+                    <Input id="name" defaultValue={user?.displayName || ''} />
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="email">Email</Label>
-                    <Input id="email" type="email" defaultValue="user@roam.ai" />
+                    <Input id="email" type="email" defaultValue={user?.email || ''} readOnly/>
                 </div>
             </div>
              <Button>Update Profile</Button>

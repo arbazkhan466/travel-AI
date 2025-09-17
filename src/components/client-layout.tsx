@@ -1,7 +1,7 @@
 
 'use client';
 
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { MainSidebar } from './main-sidebar';
 import { Button } from './ui/button';
 import { Sheet, SheetContent, SheetTrigger } from './ui/sheet';
@@ -14,6 +14,9 @@ import {
   BadgeCheck,
   AlertTriangle,
   Award,
+  LogOut,
+  Settings,
+  HelpCircle,
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -26,39 +29,40 @@ import {
 import { Input } from './ui/input';
 import Image from 'next/image';
 import Link from 'next/link';
-import {
-  SidebarProvider
-} from "@/components/ui/sidebar"
+import { SidebarProvider } from '@/components/ui/sidebar';
+import { AuthProvider, useAuth } from '@/hooks/use-auth.tsx';
+import { signOut } from 'firebase/auth';
+import { auth } from '@/lib/firebase/client';
 
 const notifications = [
-    {
-      icon: BadgeCheck,
-      color: "text-green-500",
-      title: "Booking Confirmed!",
-      description: "Your flight to Paris (CDG) is confirmed for Dec 10.",
-    },
-    {
-      icon: AlertTriangle,
-      color: "text-yellow-500",
-      title: "Flight Delayed",
-      description: "Your flight to Tokyo (HND) is delayed by 30 minutes.",
-    },
-    {
-      icon: Award,
-      color: "text-blue-500",
-      title: "New Challenge!",
-      description: "You've unlocked the 'Culinary Explorer' challenge in Rome.",
-    },
+  {
+    icon: BadgeCheck,
+    color: 'text-green-500',
+    title: 'Booking Confirmed!',
+    description: 'Your flight to Paris (CDG) is confirmed for Dec 10.',
+  },
+  {
+    icon: AlertTriangle,
+    color: 'text-yellow-500',
+    title: 'Flight Delayed',
+    description: 'Your flight to Tokyo (HND) is delayed by 30 minutes.',
+  },
+  {
+    icon: Award,
+    color: 'text-blue-500',
+    title: 'New Challenge!',
+    description: 'You\'ve unlocked the \'Culinary Explorer\' challenge in Rome.',
+  },
 ];
 
-export default function ClientLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const noUiRoutes = ['/', '/signup'];
-  const showUi = !noUiRoutes.includes(pathname);
+function MainLayout({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
+  const router = useRouter();
 
-  if (!showUi) {
-    return <>{children}</>;
-  }
+  const handleLogout = async () => {
+    await signOut(auth);
+    router.push('/');
+  };
 
   return (
     <SidebarProvider>
@@ -80,7 +84,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="flex flex-col p-0">
-                <MainSidebar isMobile={true}/>
+                <MainSidebar isMobile={true} />
               </SheetContent>
             </Sheet>
             <div className="w-full flex-1">
@@ -131,7 +135,7 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
               <DropdownMenuTrigger asChild>
                 <Button variant="secondary" size="icon" className="rounded-full">
                   <Image
-                    src={`https://picsum.photos/id/237/32/32`}
+                    src={user?.photoURL || `https://picsum.photos/id/237/32/32`}
                     width={32}
                     height={32}
                     alt="Avatar"
@@ -144,10 +148,21 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>My Account</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem>Settings</DropdownMenuItem>
-                <DropdownMenuItem>Support</DropdownMenuItem>
+                <Link href="/profile">
+                  <DropdownMenuItem>
+                    <Settings className="mr-2 h-4 w-4" />
+                    <span>Settings</span>
+                  </DropdownMenuItem>
+                </Link>
+                <DropdownMenuItem>
+                  <HelpCircle className="mr-2 h-4 w-4" />
+                  <span>Support</span>
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem>Logout</DropdownMenuItem>
+                <DropdownMenuItem onClick={handleLogout}>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  <span>Logout</span>
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </header>
@@ -157,5 +172,17 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
         </div>
       </div>
     </SidebarProvider>
+  );
+}
+
+export default function ClientLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const noUiRoutes = ['/', '/signup'];
+  const showUi = !noUiRoutes.includes(pathname);
+
+  return (
+    <AuthProvider>
+      {showUi ? <MainLayout>{children}</MainLayout> : children}
+    </AuthProvider>
   );
 }
