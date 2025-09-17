@@ -75,7 +75,7 @@ const BikeResultSchema = z.object({
     company: z.string().describe("The rental company."),
     pricePerHour: z.string().describe("The rental price per hour."),
     location: z.string().describe("The pickup location."),
-    imageUrl: z.string().describe("A placeholder image URL for the bike."),
+    imageUrl: ztoISOString().describe("A placeholder image URL for the bike."),
     aiHint: z.string().describe('An AI hint for the image, e.g., "scooter bike".'),
 });
 
@@ -133,7 +133,7 @@ const prompt = ai.definePrompt({
   prompt: `You are a booking agent for a travel super-app. Your task is to find and return a list of available options based on the user's search criteria.
 
 Booking Type: {{{bookingType}}}
-Currency for prices: {{{currency}}}
+Currency for prices: {{#if currency}}{{{currency}}}{{else}}USD{{/if}}
 Search Parameters:
 {{#each searchParams}}
 - {{@key}}: {{{this}}}
@@ -150,7 +150,7 @@ Based on the booking type, find 3 relevant results.
 - For restaurants, return RestaurantResult objects.
 - For all image URLs, use a placeholder from picsum.photos.
 - For the aiHint, provide a short, two-word description of the image.
-- **Important**: All prices (price, pricePerDay, pricePerHour, fare, etc.) must be in the specified currency: {{{currency}}}.
+- **Important**: All prices (price, pricePerDay, pricePerHour, fare, etc.) must be in the specified currency: {{#if currency}}{{{currency}}}{{else}}USD{{/if}}.
 
 Return the final list of results in the specified JSON format.`,
 });
