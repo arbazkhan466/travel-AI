@@ -41,10 +41,14 @@ interface Booking {
   details: any;
   bookingDate: string;
   status: 'Confirmed' | 'Cancelled' | 'Upcoming';
+  name?: string;
 }
 
 const getTripTitle = (booking: Booking | null) => {
     if (!booking) return 'Loading trip...';
+    if (booking.type === 'plan') {
+        return booking.name || `Plan for ${booking.details.destination}`;
+    }
     switch (booking.type) {
         case 'flight':
             return `Flight: ${booking.details.from} to ${booking.details.to}`;
@@ -63,12 +67,24 @@ const getTripTitle = (booking: Booking | null) => {
 
 const getTripImage = (booking: Booking | null) => {
     if (!booking) return "https://picsum.photos/1600/400";
+     if (booking.type === 'plan' && booking.details.destination) {
+        return `https://picsum.photos/seed/${booking.details.destination}/1600/400`;
+    }
     return booking.details.imageUrl || `https://picsum.photos/seed/${booking.id}/1600/400`;
 }
 
 const getTripAiHint = (booking: Booking | null) => {
     if (!booking) return 'travel background';
+    if (booking.type === 'plan' && booking.details.destination) {
+        return `landscape ${booking.details.destination}`;
+    }
     return booking.details.aiHint || 'travel image';
+}
+
+const getTripLocation = (booking: Booking | null) => {
+    if (!booking) return '';
+    if (booking.type === 'plan') return booking.details.destination;
+    return booking.details.to || booking.details.destination || booking.details.name;
 }
 
 export default function TripDetailPage() {
@@ -113,6 +129,8 @@ export default function TripDetailPage() {
     )
   }
 
+  const isPlan = trip.type === 'plan';
+
   return (
     <>
       <div className="relative h-64 w-full rounded-lg overflow-hidden mb-6">
@@ -129,8 +147,8 @@ export default function TripDetailPage() {
           <Badge className="mb-2">{trip.type.charAt(0).toUpperCase() + trip.type.slice(1)}</Badge>
           <h1 className="text-4xl font-bold font-headline">{getTripTitle(trip)}</h1>
           <div className="flex items-center gap-4 mt-2">
-            <div className="flex items-center gap-2"><MapPin className="h-4 w-4"/> {trip.details.to || trip.details.destination || trip.details.name}</div>
-            <div className="flex items-center gap-2"><CalendarDays className="h-4 w-4"/> Booked on {new Date(trip.bookingDate).toLocaleDateString()}</div>
+            <div className="flex items-center gap-2"><MapPin className="h-4 w-4"/> {getTripLocation(trip)}</div>
+            <div className="flex items-center gap-2"><CalendarDays className="h-4 w-4"/> {isPlan ? 'Planned' : 'Booked'} on {new Date(trip.bookingDate).toLocaleDateString()}</div>
           </div>
         </div>
         <div className="absolute top-4 right-4 flex gap-2">
@@ -139,24 +157,26 @@ export default function TripDetailPage() {
         </div>
       </div>
       
-      <Tabs defaultValue="details" className="w-full">
+      <Tabs defaultValue={isPlan ? "itinerary" : "details"} className="w-full">
         <TabsList className="grid w-full grid-cols-3">
-          <TabsTrigger value="details">Booking Details</TabsTrigger>
+          {!isPlan && <TabsTrigger value="details">Booking Details</TabsTrigger>}
           <TabsTrigger value="summary">Trip Tools</TabsTrigger>
-          <TabsTrigger value="itinerary">AI Itinerary</TabsTrigger>
+          <TabsTrigger value="itinerary">{isPlan ? "Saved Plan" : "AI Itinerary"}</TabsTrigger>
         </TabsList>
         
-        <TabsContent value="details" className="mt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle className="font-headline">Your Booking Confirmation</CardTitle>
-              <CardDescription>All the details for your confirmed booking.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <pre className="whitespace-pre-wrap font-body text-sm bg-muted p-4 rounded-md">{JSON.stringify(trip.details, null, 2)}</pre>
-            </CardContent>
-          </Card>
-        </TabsContent>
+        {!isPlan && (
+          <TabsContent value="details" className="mt-4">
+            <Card>
+              <CardHeader>
+                <CardTitle className="font-headline">Your Booking Confirmation</CardTitle>
+                <CardDescription>All the details for your confirmed booking.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <pre className="whitespace-pre-wrap font-body text-sm bg-muted p-4 rounded-md">{JSON.stringify(trip.details, null, 2)}</pre>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        )}
         
         <TabsContent value="summary" className="mt-4 grid gap-6 md:grid-cols-2">
             <Card>
@@ -220,11 +240,15 @@ export default function TripDetailPage() {
         <TabsContent value="itinerary" className="mt-4">
             <Card>
                 <CardHeader>
-                    <CardTitle className="font-headline">AI-Generated Itinerary</CardTitle>
-                    <CardDescription>A suggested day-by-day guide for your trip location.</CardDescription>
+                    <CardTitle className="font-headline">{isPlan ? "Your AI-Generated Plan" : "AI-Suggested Itinerary"}</CardTitle>
+                    <CardDescription>{isPlan ? "The itinerary you saved from the planner." : "A suggested day-by-day guide for your trip location."}</CardDescription>
                 </CardHeader>
                 <CardContent>
-                   <p className="text-muted-foreground">This feature is coming soon! Our AI will soon be able to generate a detailed itinerary based on your booking details.</p>
+                   {isPlan ? (
+                     <pre className="whitespace-pre-wrap font-body text-sm">{trip.details.itinerary || trip.details.plan}</pre>
+                   ) : (
+                    <p className="text-muted-foreground">This feature is coming soon! Our AI will soon be able to generate a detailed itinerary based on your booking details.</p>
+                   )}
                 </CardContent>
             </Card>
         </TabsContent>
@@ -232,3 +256,5 @@ export default function TripDetailPage() {
     </>
   )
 }
+
+    

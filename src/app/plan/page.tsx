@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -17,9 +18,16 @@ import { Textarea } from '@/components/ui/textarea';
 import { generatePersonalizedItinerary } from '@/ai/flows/generate-personalized-itinerary';
 import { generateInteractiveTravelPlan } from '@/ai/flows/generate-interactive-travel-plan';
 import { planTripWithVoiceCommands } from '@/ai/flows/plan-trip-with-voice-commands';
-import { Bot, Loader2, Mic } from 'lucide-react';
+import { Bot, Loader2, Mic, Save } from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
+import { useToast } from '@/hooks/use-toast';
+import { doc, updateDoc, arrayUnion } from 'firebase/firestore';
+import { db } from '@/lib/firebase/client';
 
 export default function PlanPage() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+
   const [itineraryResult, setItineraryResult] = useState('');
   const [interactivePlanResult, setInteractivePlanResult] = useState('');
   const [voiceCommandResult, setVoiceCommandResult] = useState('');
@@ -27,18 +35,24 @@ export default function PlanPage() {
   const [isLoadingItinerary, setIsLoadingItinerary] = useState(false);
   const [isLoadingInteractive, setIsLoadingInteractive] = useState(false);
   const [isLoadingVoice, setIsLoadingVoice] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
+  
+  const [currentPlan, setCurrentPlan] = useState<any>(null);
 
   async function handleItinerarySubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setIsLoadingItinerary(true);
     setItineraryResult('');
+    setCurrentPlan(null);
     const formData = new FormData(event.currentTarget);
-    const result = await generatePersonalizedItinerary({
+    const input = {
       destination: formData.get('destination') as string,
       preferences: formData.get('preferences') as string,
       duration: Number(formData.get('duration')),
-    });
+    };
+    const result = await generatePersonalizedItinerary(input);
     setItineraryResult(result.itinerary);
+    setCurrentPlan({ type: 'plan', details: { ...input, itinerary: result.itinerary }, name: `Trip to ${input.destination}` });
     setIsLoadingItinerary(false);
   }
 
@@ -46,14 +60,17 @@ export default function PlanPage() {
     event.preventDefault();
     setIsLoadingInteractive(true);
     setInteractivePlanResult('');
+    setCurrentPlan(null);
     const formData = new FormData(event.currentTarget);
-    const result = await generateInteractiveTravelPlan({
+     const input = {
       destination: formData.get('destination-interactive') as string,
       duration: Number(formData.get('duration-interactive')),
       interests: formData.get('interests-interactive') as string,
       budget: formData.get('budget-interactive') as string,
-    });
+    };
+    const result = await generateInteractiveTravelPlan(input);
     setInteractivePlanResult(result.plan);
+    setCurrentPlan({ type: 'plan', details: { ...input, plan: result.plan }, name: `Interactive plan for ${input.destination}` });
     setIsLoadingInteractive(false);
   }
 
@@ -61,20 +78,59 @@ export default function PlanPage() {
     event.preventDefault();
     setIsLoadingVoice(true);
     setVoiceCommandResult('');
+    setCurrentPlan(null);
     const formData = new FormData(event.currentTarget);
-    const result = await planTripWithVoiceCommands({
+    const input = {
       voiceCommand: formData.get('voice-command') as string,
-    });
+    };
+    const result = await planTripWithVoiceCommands(input);
     setVoiceCommandResult(result.itinerary);
+    setCurrentPlan({ type: 'plan', details: { ...input, itinerary: result.itinerary }, name: `Voice-command trip` });
     setIsLoadingVoice(false);
+  }
+
+  async function handleSavePlan() {
+    if (!currentPlan || !user) {
+      toast({ variant: 'destructive', title: 'Error', description: 'No plan to save or user not logged in.' });
+      return;
+    }
+    setIsSaving(true);
+    try {
+      const userDocRef = doc(db, "users", user.uid);
+      const planData = {
+        id: `plan_${Date.now()}`,
+        type: 'plan',
+        details: currentPlan.details,
+        name: currentPlan.name,
+        bookingDate: new Date().toISOString(),
+        status: 'Upcoming'
+      };
+       await updateDoc(userDocRef, {
+        bookings: arrayUnion(planData)
+      });
+      toast({ title: 'Plan Saved!', description: 'Your new trip plan has been saved to "My Trips".' });
+    } catch (error) {
+      console.error("Error saving plan:", error);
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not save your plan.' });
+    } finally {
+      setIsSaving(false);
+    }
   }
   
   const ResultDisplay = ({ isLoading, result }: { isLoading: boolean; result: string }) => (
     <Card className="mt-6">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 font-headline">
-          <Bot /> AI Generated Plan
-        </CardTitle>
+        <div className="flex justify-between items-center">
+            <CardTitle className="flex items-center gap-2 font-headline">
+            <Bot /> AI Generated Plan
+            </CardTitle>
+            {result && !isLoading && (
+            <Button size="sm" onClick={handleSavePlan} disabled={isSaving}>
+                {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                Save Trip
+            </Button>
+            )}
+        </div>
         <CardDescription>Here's what the AI came up with based on your input.</CardDescription>
       </CardHeader>
       <CardContent className="min-h-[100px]">
@@ -94,7 +150,7 @@ export default function PlanPage() {
       <h1 className="text-3xl font-bold tracking-tight font-headline">Plan Your Next Adventure</h1>
       <p className="text-muted-foreground">Use our AI tools to craft the perfect trip.</p>
       
-      <Tabs defaultValue="itinerary" className="w-full mt-4">
+      <Tabs defaultValue="itinerary" className="w-full mt-4" onValueChange={() => setCurrentPlan(null)}>
         <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="itinerary">Personalized Itinerary</TabsTrigger>
           <TabsTrigger value="interactive">Interactive Plan</TabsTrigger>
@@ -203,3 +259,5 @@ export default function PlanPage() {
     </>
   );
 }
+
+    

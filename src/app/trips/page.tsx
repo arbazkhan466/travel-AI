@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth.tsx";
 import { useEffect, useState } from "react";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { format } from "date-fns";
 
@@ -26,7 +26,8 @@ interface Booking {
   type: string;
   details: any;
   bookingDate: string;
-  status: 'Confirmed' | 'Cancelled' | 'Upcoming';
+  status: 'Confirmed' | 'Cancelled' | 'Upcoming' | 'Planned';
+  name?: string; // For saved plans
 }
 
 interface UserProfile {
@@ -34,6 +35,9 @@ interface UserProfile {
 }
 
 const getTripTitle = (booking: Booking) => {
+    if (booking.type === 'plan') {
+        return booking.name || `Plan for ${booking.details.destination}`;
+    }
     switch (booking.type) {
         case 'flight':
             return `${booking.details.from} to ${booking.details.to}`;
@@ -52,6 +56,9 @@ const getTripTitle = (booking: Booking) => {
 
 const getTripDates = (booking: Booking) => {
     // This is a simplified version. A real app would need more robust date handling.
+    if (booking.type === 'plan') {
+        return `Planned for ${booking.details.duration} days`;
+    }
     if (booking.details.departDate) {
         return format(new Date(booking.details.departDate), 'MMM dd, yyyy');
     }
@@ -61,14 +68,20 @@ const getTripDates = (booking: Booking) => {
      if (booking.details.date) {
         return format(new Date(booking.details.date), 'MMM dd, yyyy');
     }
-    return format(new Date(booking.bookingDate), 'MMM dd, yyyy');
+    return `Booked on ${format(new Date(booking.bookingDate), 'MMM dd, yyyy')}`;
 };
 
 const getTripImage = (booking: Booking) => {
+    if (booking.type === 'plan' && booking.details.destination) {
+        return `https://picsum.photos/seed/${booking.details.destination}/600/400`;
+    }
     return booking.details.imageUrl || `https://picsum.photos/seed/${booking.id}/600/400`;
 }
 
 const getTripAiHint = (booking: Booking) => {
+    if (booking.type === 'plan' && booking.details.destination) {
+        return `landscape ${booking.details.destination}`;
+    }
     return booking.details.aiHint || 'travel image';
 }
 
@@ -78,18 +91,22 @@ export default function TripsPage() {
   const [isLoading, setIsLoading] = useState(true);
   
   useEffect(() => {
-    async function fetchTrips() {
-        if (user) {
-            const userDocRef = doc(db, "users", user.uid);
-            const userDoc = await getDoc(userDocRef);
-            if (userDoc.exists()) {
-                const userData = userDoc.data() as UserProfile;
-                setTrips(userData.bookings || []);
+    if (user) {
+        const userDocRef = doc(db, "users", user.uid);
+        const unsubscribe = onSnapshot(userDocRef, (doc) => {
+            if (doc.exists()) {
+                const userData = doc.data() as UserProfile;
+                const sortedTrips = (userData.bookings || []).sort((a, b) => new Date(b.bookingDate).getTime() - new Date(a.bookingDate).getTime());
+                setTrips(sortedTrips);
             }
-        }
+            setIsLoading(false);
+        });
+
+        // Cleanup subscription on unmount
+        return () => unsubscribe();
+    } else {
         setIsLoading(false);
     }
-    fetchTrips();
   }, [user]);
 
   if (isLoading) {
@@ -141,10 +158,10 @@ export default function TripsPage() {
                         data-ai-hint={getTripAiHint(trip)}
                     />
                     <Badge 
-                        variant={trip.status === "Confirmed" ? "default" : "secondary"}
+                        variant={trip.status === "Confirmed" ? "default" : trip.type === 'plan' ? 'secondary' : 'outline'}
                         className="absolute top-3 right-3"
                     >
-                        {trip.status}
+                        {trip.type === 'plan' ? 'Planned' : trip.status}
                     </Badge>
                 </div>
                 <CardHeader>
@@ -180,3 +197,5 @@ export default function TripsPage() {
     </>
   );
 }
+
+    
