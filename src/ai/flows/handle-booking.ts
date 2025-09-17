@@ -3,7 +3,7 @@
 /**
  * @fileOverview An AI agent for handling various booking requests.
  *
- * - handleBooking - A function that simulates searching and booking for flights, hotels, etc.
+ * - handleBooking - A function that simulates searching for flights, hotels, etc.
  * - HandleBookingInput - The input type for the handleBooking function.
  * - HandleBookingOutput - The return type for the handleBooking function.
  */
@@ -89,15 +89,6 @@ const RestaurantResultSchema = z.object({
     aiHint: z.string().describe('An AI hint for the image, e.g., "restaurant interior".'),
 });
 
-async function saveBookings(bookings: any[]) {
-    // In a real app, this would save to Firestore.
-    console.log(`Simulating save for ${bookings.length} booking(s):`, bookings);
-    // You could loop and save each one, returning their new IDs.
-    const bookingIds = bookings.map(() => `mock_${Math.random().toString(36).substring(7)}`);
-    return { success: true, bookingIds };
-}
-
-
 export type HandleBookingInput = z.infer<typeof HandleBookingInputSchema>;
 const HandleBookingInputSchema = z.object({
   bookingType: z
@@ -166,10 +157,6 @@ const handleBookingFlow = ai.defineFlow(
   async input => {
     try {
         const {output} = await prompt(input);
-        if (output && output.results) {
-            // Simulate saving the bookings to a database after generation.
-            await saveBookings(output.results);
-        }
         return output || { results: [] };
     } catch (e: any) {
         console.error(e);

@@ -18,6 +18,9 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { Slider } from "@/components/ui/slider";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { useAuth } from "@/hooks/use-auth.tsx";
+import { db } from "@/lib/firebase/client";
+import { doc, updateDoc, arrayUnion } from "firebase/firestore";
 
 const bookingCategories = [
   { name: 'Flights', icon: Plane, content: 'flight' },
@@ -60,6 +63,7 @@ const DatePicker = ({name}: {name?: string}) => {
 }
 
 export default function BookingsPage() {
+    const { user } = useAuth();
     const [isLoading, setIsLoading] = useState(false);
     const [results, setResults] = useState<HandleBookingOutput['results']>([]);
     const [activeTab, setActiveTab] = useState<string>('flight');
@@ -166,27 +170,53 @@ export default function BookingsPage() {
     }
     
     const handlePayment = async () => {
-        if (!selectedBooking) return;
+        if (!selectedBooking || !user) {
+            toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to book.' });
+            return;
+        };
         setIsProcessingPayment(true);
+        
         // Simulate payment processing
         await new Promise(resolve => setTimeout(resolve, 2000));
-        setIsProcessingPayment(false);
-        setIsPaymentDialogOpen(false);
         
-        let itemName = 'your booking';
-        if ('name' in selectedBooking) itemName = selectedBooking.name;
-        else if ('airline' in selectedBooking) itemName = `${selectedBooking.airline} ${selectedBooking.flightNumber}`;
-        else if ('trainName' in selectedBooking) itemName = selectedBooking.trainName;
+        try {
+            const userDocRef = doc(db, "users", user.uid);
+            
+            // Create a booking object to save
+            const bookingData = {
+                id: `booking_${Date.now()}`,
+                type: activeTab,
+                details: selectedBooking,
+                bookingDate: new Date().toISOString(),
+                status: 'Confirmed'
+            };
 
-        toast({
-            title: 'Booking Confirmed!',
-            description: (
-                <div className="flex items-center gap-2">
-                    <CheckCircle className="h-5 w-5 text-green-500" />
-                    <span>Your booking for {itemName} is confirmed.</span>
-                </div>
-            ),
-        });
+            await updateDoc(userDocRef, {
+                bookings: arrayUnion(bookingData)
+            });
+
+            let itemName = getBookingName(selectedBooking);
+
+            toast({
+                title: 'Booking Confirmed!',
+                description: (
+                    <div className="flex items-center gap-2">
+                        <CheckCircle className="h-5 w-5 text-green-500" />
+                        <span>Your booking for {itemName} is confirmed.</span>
+                    </div>
+                ),
+            });
+        } catch (error) {
+             console.error("Failed to save booking:", error);
+             toast({
+                variant: 'destructive',
+                title: 'Booking Failed',
+                description: 'Could not save your booking. Please try again.',
+            });
+        } finally {
+            setIsProcessingPayment(false);
+            setIsPaymentDialogOpen(false);
+        }
     }
 
     const getBookingPrice = (item: BookingItem | null) => {

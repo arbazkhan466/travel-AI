@@ -1,6 +1,9 @@
+
+'use client';
+
 import Link from "next/link";
 import Image from "next/image";
-import { PlusCircle } from "lucide-react";
+import { Loader2, PlusCircle, Ticket } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,47 +14,93 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useAuth } from "@/hooks/use-auth.tsx";
+import { useEffect, useState } from "react";
+import { doc, getDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase/client";
+import { format } from "date-fns";
 
-const trips = [
-  {
-    id: 1,
-    title: "Parisian Dreams",
-    destination: "Paris, France",
-    dates: "Oct 15 - Oct 22, 2024",
-    status: "Completed",
-    image: "https://picsum.photos/600/400?random=4",
-    aiHint: "paris eiffel tower",
-  },
-  {
-    id: 2,
-    title: "Tokyo Tech & Tradition",
-    destination: "Tokyo, Japan",
-    dates: "Dec 01 - Dec 10, 2024",
-    status: "Upcoming",
-    image: "https://picsum.photos/600/400?random=5",
-    aiHint: "tokyo street",
-  },
-  {
-    id: 3,
-    title: "New Zealand Adventure",
-    destination: "South Island, NZ",
-    dates: "Feb 05 - Feb 20, 2025",
-    status: "Upcoming",
-    image: "https://picsum.photos/600/400?random=6",
-    aiHint: "new zealand mountains",
-  },
-  {
-    id: 4,
-    title: "Summer in Santorini",
-    destination: "Santorini, Greece",
-    dates: "Jul 20 - Jul 27, 2024",
-    status: "Past",
-    image: "https://picsum.photos/600/400?random=7",
-    aiHint: "santorini greece",
-  },
-];
+// Define a type for the booking structure
+interface Booking {
+  id: string;
+  type: string;
+  details: any;
+  bookingDate: string;
+  status: 'Confirmed' | 'Cancelled' | 'Upcoming';
+}
+
+interface UserProfile {
+    bookings: Booking[];
+}
+
+const getTripTitle = (booking: Booking) => {
+    switch (booking.type) {
+        case 'flight':
+            return `${booking.details.from} to ${booking.details.to}`;
+        case 'hotel':
+            return booking.details.name;
+        case 'car':
+            return `Car Rental: ${booking.details.name}`;
+        case 'train':
+            return `${booking.details.departureStation} to ${booking.details.arrivalStation}`;
+        case 'bus':
+            return `Bus from ${booking.details.departure.split(' at ')[0]} to ${booking.details.arrival.split(' at ')[0]}`;
+        default:
+            return `Booking: ${booking.id}`;
+    }
+};
+
+const getTripDates = (booking: Booking) => {
+    // This is a simplified version. A real app would need more robust date handling.
+    if (booking.details.departDate) {
+        return format(new Date(booking.details.departDate), 'MMM dd, yyyy');
+    }
+    if (booking.details.checkIn) {
+        return `${format(new Date(booking.details.checkIn), 'MMM dd')} - ${format(new Date(booking.details.checkOut), 'MMM dd, yyyy')}`;
+    }
+     if (booking.details.date) {
+        return format(new Date(booking.details.date), 'MMM dd, yyyy');
+    }
+    return format(new Date(booking.bookingDate), 'MMM dd, yyyy');
+};
+
+const getTripImage = (booking: Booking) => {
+    return booking.details.imageUrl || `https://picsum.photos/seed/${booking.id}/600/400`;
+}
+
+const getTripAiHint = (booking: Booking) => {
+    return booking.details.aiHint || 'travel image';
+}
 
 export default function TripsPage() {
+  const { user } = useAuth();
+  const [trips, setTrips] = useState<Booking[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  
+  useEffect(() => {
+    async function fetchTrips() {
+        if (user) {
+            const userDocRef = doc(db, "users", user.uid);
+            const userDoc = await getDoc(userDocRef);
+            if (userDoc.exists()) {
+                const userData = userDoc.data() as UserProfile;
+                setTrips(userData.bookings || []);
+            }
+        }
+        setIsLoading(false);
+    }
+    fetchTrips();
+  }, [user]);
+
+  if (isLoading) {
+    return (
+        <div className="flex items-center justify-center">
+            <Loader2 className="h-8 w-8 animate-spin" />
+        </div>
+    )
+  }
+
+
   return (
     <>
       <div className="flex items-center justify-between">
@@ -68,54 +117,66 @@ export default function TripsPage() {
           </Button>
         </Link>
       </div>
-      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mt-6">
-        {trips.map((trip) => (
-          <Card key={trip.id} className="flex flex-col">
-             <div className="relative h-48 w-full">
-                <Image
-                    src={trip.image}
-                    alt={trip.title}
-                    layout="fill"
-                    objectFit="cover"
-                    className="rounded-t-lg"
-                    data-ai-hint={trip.aiHint}
-                />
-                 <Badge 
-                    variant={trip.status === "Upcoming" ? "default" : "secondary"}
-                    className="absolute top-3 right-3"
-                >
-                    {trip.status}
-                </Badge>
-            </div>
-            <CardHeader>
-              <CardTitle className="font-headline">{trip.title}</CardTitle>
-              <CardDescription>{trip.destination} | {trip.dates}</CardDescription>
-            </CardHeader>
-            <CardContent className="flex-grow">
-              
-            </CardContent>
-            <CardFooter>
-              <Button asChild className="w-full">
-                <Link href={`/trips/${trip.id}`}>View Details</Link>
-              </Button>
-            </CardFooter>
-          </Card>
-        ))}
-         <Card className="flex flex-col items-center justify-center border-2 border-dashed bg-muted/50 hover:bg-muted/80 transition-colors">
-            <CardHeader className="text-center">
-              <CardTitle className="font-headline">Ready for More?</CardTitle>
-              <CardDescription>Your next journey awaits.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                <Link href="/plan">
-                <Button size="lg" variant="outline">
-                    <PlusCircle className="mr-2 h-5 w-5" />
-                    Plan a Trip
+      
+      {trips.length === 0 && !isLoading ? (
+        <div className="text-center py-20">
+            <Ticket className="mx-auto h-16 w-16 text-muted-foreground" />
+            <h2 className="mt-6 text-xl font-semibold">No Trips Booked Yet</h2>
+            <p className="mt-2 text-muted-foreground">Your future adventures will appear here once you book them.</p>
+            <Button asChild className="mt-6">
+                <Link href="/bookings">Start Booking</Link>
+            </Button>
+        </div>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mt-6">
+            {trips.map((trip) => (
+            <Card key={trip.id} className="flex flex-col">
+                <div className="relative h-48 w-full">
+                    <Image
+                        src={getTripImage(trip)}
+                        alt={getTripTitle(trip)}
+                        layout="fill"
+                        objectFit="cover"
+                        className="rounded-t-lg"
+                        data-ai-hint={getTripAiHint(trip)}
+                    />
+                    <Badge 
+                        variant={trip.status === "Confirmed" ? "default" : "secondary"}
+                        className="absolute top-3 right-3"
+                    >
+                        {trip.status}
+                    </Badge>
+                </div>
+                <CardHeader>
+                <CardTitle className="font-headline">{getTripTitle(trip)}</CardTitle>
+                <CardDescription>{getTripDates(trip)}</CardDescription>
+                </CardHeader>
+                <CardContent className="flex-grow">
+                
+                </CardContent>
+                <CardFooter>
+                <Button asChild className="w-full">
+                    <Link href={`/trips/${trip.id}`}>View Details</Link>
                 </Button>
-                </Link>
-            </CardContent>
-        </Card>
-      </div>
+                </CardFooter>
+            </Card>
+            ))}
+            <Card className="flex flex-col items-center justify-center border-2 border-dashed bg-muted/50 hover:bg-muted/80 transition-colors">
+                <CardHeader className="text-center">
+                <CardTitle className="font-headline">Ready for More?</CardTitle>
+                <CardDescription>Your next journey awaits.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Link href="/plan">
+                    <Button size="lg" variant="outline">
+                        <PlusCircle className="mr-2 h-5 w-5" />
+                        Plan a Trip
+                    </Button>
+                    </Link>
+                </CardContent>
+            </Card>
+        </div>
+      )}
     </>
   );
 }
