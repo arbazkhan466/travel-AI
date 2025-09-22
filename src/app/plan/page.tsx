@@ -21,7 +21,7 @@ import { planTripWithVoiceCommands } from '@/ai/flows/plan-trip-with-voice-comma
 import { Bot, Loader2, Mic, Save } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
-import { doc, updateDoc, arrayUnion } from 'firebase/firestore';
+import { doc, updateDoc, arrayUnion, setDoc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 
 export default function PlanPage() {
@@ -100,14 +100,21 @@ export default function PlanPage() {
       const planData = {
         id: `plan_${Date.now()}`,
         type: 'plan',
-        details: currentPlan.details,
         name: currentPlan.name,
+        details: currentPlan.details,
         bookingDate: new Date().toISOString(),
-        status: 'Upcoming'
+        status: 'Planned'
       };
-       await updateDoc(userDocRef, {
-        bookings: arrayUnion(planData)
-      });
+      
+      const userDoc = await getDoc(userDocRef);
+      if (!userDoc.exists()) {
+        await setDoc(userDocRef, { bookings: [planData] });
+      } else {
+        await updateDoc(userDocRef, {
+            bookings: arrayUnion(planData)
+        });
+      }
+
       toast({ title: 'Plan Saved!', description: 'Your new trip plan has been saved to "My Trips".' });
     } catch (error) {
       console.error("Error saving plan:", error);

@@ -15,7 +15,6 @@ import {
   Camera,
   Shield,
   Users,
-  Home,
   Ticket,
   Bot,
 } from 'lucide-react';
@@ -35,12 +34,11 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { href: '/plan', label: 'Plan a Trip', icon: Plane },
     { href: '/trips', label: 'My Trips', icon: Map },
+    { href: '/bookings', label: 'Bookings', icon: Ticket },
     { href: '/explore', label: 'Explore', icon: Compass },
     { href: '/challenges', label: 'Challenges', icon: Star },
-    { href: '/profile', label: 'Profile', icon: User },
     { href: '/friends', label: 'Friends', icon: Users },
-    { href: '/family', label: 'Family', icon: Home },
-    { href: '/bookings', label: 'Bookings', icon: Ticket },
+    { href: '/profile', label: 'Profile', icon: User },
   ];
 
   const toolItems = [
@@ -56,7 +54,7 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
       href={href}
       className={cn(
         'flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary',
-        pathname.startsWith(href) && 'bg-muted text-primary'
+        pathname === href ? 'bg-muted text-primary' : ''
       )}
     >
       <Icon className="h-4 w-4" />

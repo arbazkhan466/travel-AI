@@ -40,7 +40,7 @@ interface Booking {
   type: string;
   details: any;
   bookingDate: string;
-  status: 'Confirmed' | 'Cancelled' | 'Upcoming';
+  status: 'Confirmed' | 'Cancelled' | 'Upcoming' | 'Planned';
   name?: string;
 }
 
@@ -84,10 +84,11 @@ const getTripAiHint = (booking: Booking | null) => {
 const getTripLocation = (booking: Booking | null) => {
     if (!booking) return '';
     if (booking.type === 'plan') return booking.details.destination;
-    if ('to' in booking.details) return booking.details.to;
-    if ('destination' in booking.details) return booking.details.destination;
-    if ('name' in booking.details) return booking.details.name;
-    if ('arrivalStation' in booking.details) return booking.details.arrivalStation;
+    if (booking.details.location) return booking.details.location;
+    if (booking.details.destination) return booking.details.destination;
+    if (booking.details.to) return booking.details.to;
+    if (booking.details.arrivalStation) return booking.details.arrivalStation;
+    if (booking.details.name) return booking.details.name;
     return 'N/A';
 }
 

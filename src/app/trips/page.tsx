@@ -60,13 +60,13 @@ const getTripDates = (booking: Booking) => {
         return `Planned for ${booking.details.duration} days`;
     }
     if (booking.details.departDate) {
-        return format(new Date(booking.details.departDate), 'MMM dd, yyyy');
+        try { return format(new Date(booking.details.departDate), 'MMM dd, yyyy'); } catch { /* ignore invalid date */ }
     }
     if (booking.details.checkIn) {
-        return `${format(new Date(booking.details.checkIn), 'MMM dd')} - ${format(new Date(booking.details.checkOut), 'MMM dd, yyyy')}`;
+        try { return `${format(new Date(booking.details.checkIn), 'MMM dd')} - ${format(new Date(booking.details.checkOut), 'MMM dd, yyyy')}`; } catch { /* ignore invalid date */ }
     }
      if (booking.details.date) {
-        return format(new Date(booking.details.date), 'MMM dd, yyyy');
+        try { return format(new Date(booking.details.date), 'MMM dd, yyyy'); } catch { /* ignore invalid date */ }
     }
     return `Booked on ${format(new Date(booking.bookingDate), 'MMM dd, yyyy')}`;
 };
@@ -99,6 +99,9 @@ export default function TripsPage() {
                 const sortedTrips = (userData.bookings || []).sort((a, b) => new Date(b.bookingDate).getTime() - new Date(a.bookingDate).getTime());
                 setTrips(sortedTrips);
             }
+            setIsLoading(false);
+        }, (error) => {
+            console.error("Error fetching trips:", error);
             setIsLoading(false);
         });
 
@@ -158,10 +161,10 @@ export default function TripsPage() {
                         data-ai-hint={getTripAiHint(trip)}
                     />
                     <Badge 
-                        variant={trip.status === "Confirmed" ? "default" : trip.type === 'plan' ? 'secondary' : 'outline'}
+                        variant={trip.status === "Confirmed" ? "default" : trip.status === 'Planned' ? 'secondary' : 'outline'}
                         className="absolute top-3 right-3"
                     >
-                        {trip.type === 'plan' ? 'Planned' : trip.status}
+                        {trip.status}
                     </Badge>
                 </div>
                 <CardHeader>

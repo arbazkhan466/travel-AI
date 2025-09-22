@@ -20,7 +20,7 @@ import { Slider } from "@/components/ui/slider";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { useAuth } from "@/hooks/use-auth.tsx";
 import { db } from "@/lib/firebase/client";
-import { doc, updateDoc, arrayUnion } from "firebase/firestore";
+import { doc, updateDoc, arrayUnion, setDoc, getDoc } from "firebase/firestore";
 
 const bookingCategories = [
   { name: 'Flights', icon: Plane, content: 'flight' },
@@ -197,9 +197,15 @@ export default function BookingsPage() {
                 status: 'Confirmed'
             };
 
-            await updateDoc(userDocRef, {
-                bookings: arrayUnion(bookingData)
-            });
+            // Ensure the user document exists before trying to update it
+            const userDoc = await getDoc(userDocRef);
+            if (!userDoc.exists()) {
+                await setDoc(userDocRef, { bookings: [bookingData] });
+            } else {
+                await updateDoc(userDocRef, {
+                    bookings: arrayUnion(bookingData)
+                });
+            }
 
             let itemName = getBookingName(selectedBooking);
 
