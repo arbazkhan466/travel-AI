@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
-import { Heart, MessageSquare, Send, Bookmark, Star, MapPin, Users, Flame, Award, Globe, Search, Plus, Camera, Upload, X, Loader2 } from 'lucide-react';
+import { Heart, MessageSquare, Send, Bookmark, Star, MapPin, Users, Flame, Award, Globe, Search, Plus, Camera, Upload, X, Loader2, UserPlus, UserCheck } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,11 +14,10 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { generatePostCaption, GeneratePostCaptionInput } from '@/ai/flows/generate-post-caption';
 import { db } from '@/lib/firebase/client';
-import { collection, addDoc, serverTimestamp, query, orderBy, getDocs } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp, query, orderBy, getDocs, where, onSnapshot, doc, setDoc } from "firebase/firestore";
 import { useAuth } from '@/hooks/use-auth';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-
 
 const stories = [
   { user: 'You', avatar: 'https://picsum.photos/id/237/80/80', isOwn: true },
@@ -52,7 +51,12 @@ const tripSuggestions = [
     { title: 'Weekend Getaway for under $100 💸', description: 'A cozy cabin retreat awaits you in the mountains.', button: 'View Details' },
 ]
 
-type Traveler = typeof allTravelers[0];
+type UserProfile = {
+  uid: string;
+  displayName: string;
+  email: string;
+  photoURL?: string;
+};
 
 type Post = {
   id: string;
@@ -72,7 +76,9 @@ export default function ExplorePage() {
     const { user } = useAuth();
     const { toast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
-    const [searchResults, setSearchResults] = useState<Traveler[]>([]);
+    const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
+    const [filteredUsers, setFilteredUsers] = useState<UserProfile[]>([]);
+    const [isLoadingUsers, setIsLoadingUsers] = useState(false);
     
     // Create Post State
     const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
@@ -108,6 +114,30 @@ export default function ExplorePage() {
         };
         fetchPosts();
     }, [toast]);
+    
+    useEffect(() => {
+        if (!user) return;
+        setIsLoadingUsers(true);
+        const q = query(collection(db, 'users'), where('__name__', '!=', user.uid));
+        const unsubscribe = onSnapshot(q, async (querySnapshot) => {
+          const usersData: UserProfile[] = [];
+          querySnapshot.forEach((doc) => {
+            const data = doc.data();
+            usersData.push({
+              uid: doc.id,
+              displayName: data.displayName || 'Unnamed User',
+              email: data.email,
+              photoURL: data.photoURL,
+            });
+          });
+          setAllUsers(usersData);
+          setIsLoadingUsers(false);
+        }, (error) => {
+            console.error("Error fetching all users:", error);
+            setIsLoadingUsers(false);
+        });
+        return () => unsubscribe();
+    }, [user]);
 
 
     useEffect(() => {
@@ -144,13 +174,32 @@ export default function ExplorePage() {
         const term = event.target.value;
         setSearchTerm(term);
         if (term.trim() === '') {
-            setSearchResults([]);
+            setFilteredUsers([]);
             return;
         }
-        const results = allTravelers.filter(traveler =>
-            traveler.name.toLowerCase().includes(term.toLowerCase())
+        const results = allUsers.filter(u => 
+            u.displayName.toLowerCase().includes(term.toLowerCase()) ||
+            u.email.toLowerCase().includes(term.toLowerCase())
         );
-        setSearchResults(results);
+        setFilteredUsers(results);
+    };
+
+    const handleSendRequest = async (targetUser: UserProfile) => {
+        if (!user) return;
+        try {
+          const requestRef = doc(db, `users/${targetUser.uid}/friendRequests`, user.uid);
+          await setDoc(requestRef, {
+            fromId: user.uid,
+            fromName: user.displayName,
+            fromAvatar: user.photoURL || '',
+            status: 'pending',
+            createdAt: serverTimestamp(),
+          });
+          toast({ title: 'Success', description: `Friend request sent to ${targetUser.displayName}.` });
+        } catch (error) {
+          console.error('Error sending friend request:', error);
+          toast({ variant: 'destructive', title: 'Error', description: 'Could not send friend request.' });
+        }
     };
 
     const handleCaptureImage = () => {
@@ -236,6 +285,34 @@ export default function ExplorePage() {
             reader.readAsDataURL(file);
         }
     };
+    
+    const UserCard = ({ targetUser }: { targetUser: UserProfile }) => {
+        const [requestSent, setRequestSent] = useState(false);
+
+        return (
+            <div className="flex items-center justify-between p-3 rounded-lg bg-white/10">
+            <div className="flex items-center gap-3">
+                <Avatar className="h-12 w-12"><AvatarImage src={targetUser.photoURL}/><AvatarFallback>{targetUser.displayName[0]}</AvatarFallback></Avatar>
+                <div>
+                    <p className="font-bold flex items-center gap-1.5">{targetUser.displayName}</p>
+                    <p className="text-xs text-white/60">{targetUser.email}</p>
+                </div>
+            </div>
+             <Button
+                size="sm"
+                onClick={() => {
+                    handleSendRequest(targetUser);
+                    setRequestSent(true);
+                }}
+                disabled={requestSent}
+                variant="outline"
+                className="bg-transparent border-accent text-accent hover:bg-accent hover:text-accent-foreground"
+            >
+                {requestSent ? <><UserCheck className="mr-2 h-4 w-4" />Sent</> : <><UserPlus className="mr-2 h-4 w-4" />Connect</>}
+            </Button>
+        </div>
+        );
+    };
 
 
   return (
@@ -256,31 +333,24 @@ export default function ExplorePage() {
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-white/50" />
                         <Input
                             type="text"
-                            placeholder="Search for travelers by ID..."
+                            placeholder="Search for travelers by name or email..."
                             value={searchTerm}
                             onChange={handleSearch}
                             className="w-full bg-white/10 border-white/20 rounded-full pl-12 h-12 text-lg focus:ring-accent"
                         />
-                        {searchTerm && <Button variant="ghost" size="icon" className="absolute right-4 top-1/2 -translate-y-1/2" onClick={() => {setSearchTerm(''); setSearchResults([])}}><X className="h-5 w-5"/></Button>}
+                        {searchTerm && <Button variant="ghost" size="icon" className="absolute right-4 top-1/2 -translate-y-1/2" onClick={() => {setSearchTerm(''); setFilteredUsers([])}}><X className="h-5 w-5"/></Button>}
                     </div>
                 </div>
 
-                {searchResults.length > 0 && (
+                {searchTerm && (
                     <Card className="mb-6 bg-white/5 border-white/10 backdrop-blur-sm">
-                        <CardHeader><CardTitle>Search Results</CardTitle></CardHeader>
+                        <CardHeader><CardTitle>Search Results ({filteredUsers.length})</CardTitle></CardHeader>
                         <CardContent className="grid md:grid-cols-2 gap-4">
-                            {searchResults.map(traveler => (
-                                <div key={traveler.name} className="flex items-center justify-between p-3 rounded-lg bg-white/10">
-                                    <div className="flex items-center gap-3">
-                                        <Avatar className="h-12 w-12"><AvatarImage src={traveler.avatar}/><AvatarFallback>{traveler.name[0]}</AvatarFallback></Avatar>
-                                        <div>
-                                            <p className="font-bold flex items-center gap-1.5">{traveler.name} <Star className="h-4 w-4 text-yellow-400 fill-yellow-400"/> </p>
-                                            <p className="text-xs text-muted-foreground">🔥 {traveler.streak} days streak</p>
-                                        </div>
-                                    </div>
-                                    <Button size="sm" variant="outline" className="bg-transparent border-accent text-accent hover:bg-accent hover:text-accent-foreground">View Profile</Button>
-                                </div>
-                            ))}
+                            {isLoadingUsers ? <Loader2 className="animate-spin" /> : filteredUsers.length > 0 ? (
+                                filteredUsers.map(u => <UserCard key={u.uid} targetUser={u} />)
+                            ) : (
+                                <p className="text-white/60 col-span-2 text-center">No users found.</p>
+                            )}
                         </CardContent>
                     </Card>
                 )}
