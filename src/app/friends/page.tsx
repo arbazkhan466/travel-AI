@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/card';
 import { Loader2, UserCheck, UserX, MapPin } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import Link from 'next/link';
 
 interface UserProfile {
   uid: string;
@@ -139,11 +140,11 @@ export default function FriendsPage() {
     <Card className="p-4 flex items-center justify-between">
       <div className="flex items-center gap-4">
         <Avatar className="h-12 w-12">
-          <AvatarImage src={friend.photoURL} />
+          <Link href={`/profile/${friend.uid}`}><AvatarImage src={friend.photoURL} /></Link>
           <AvatarFallback>{friend.displayName[0]}</AvatarFallback>
         </Avatar>
         <div>
-          <p className="font-bold">{friend.displayName}</p>
+          <Link href={`/profile/${friend.uid}`} className="font-bold hover:underline">{friend.displayName}</Link>
           <p className="text-sm text-muted-foreground">Last seen: Paris, France</p>
         </div>
       </div>
@@ -155,17 +156,17 @@ export default function FriendsPage() {
     <Card className="p-4 flex items-center justify-between">
       <div className="flex items-center gap-4">
         <Avatar className="h-12 w-12">
-          <AvatarImage src={request.fromAvatar} />
+           <Link href={`/profile/${request.fromId}`}><AvatarImage src={request.fromAvatar} /></Link>
           <AvatarFallback>{request.fromName[0]}</AvatarFallback>
         </Avatar>
         <div>
-          <p className="font-bold">{request.fromName}</p>
+          <Link href={`/profile/${request.fromId}`} className="font-bold hover:underline">{request.fromName}</Link>
           <p className="text-sm text-muted-foreground">Wants to connect with you.</p>
         </div>
       </div>
       <div className="flex gap-2">
-        <Button size="sm" variant="outline" onClick={() => handleRejectRequest(request)}><UserX className="h-4 w-4" /></Button>
-        <Button size="sm" onClick={() => handleAcceptRequest(request)}><UserCheck className="h-4 w-4" /></Button>
+        <Button size="icon" variant="outline" onClick={() => handleRejectRequest(request)}><UserX className="h-4 w-4" /></Button>
+        <Button size="icon" onClick={() => handleAcceptRequest(request)}><UserCheck className="h-4 w-4" /></Button>
       </div>
     </Card>
   );
@@ -225,7 +226,7 @@ export default function FriendsPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               {isLoadingFriends ? <LoadingSkeleton /> : friends.length === 0 ? (
-                <p className="text-muted-foreground text-center py-4">You haven't added any friends yet.</p>
+                <p className="text-muted-foreground text-center py-4">You haven't added any friends yet. Go to the Explore page to find people!</p>
               ) : (
                 friends.map(friend => <FriendCard key={friend.uid} friend={friend} />)
               )}

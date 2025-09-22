@@ -621,89 +621,90 @@ export default function ExplorePage() {
         </Tabs>
         
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
-           <Button size="lg" className="rounded-full h-16 w-16 bg-primary shadow-lg shadow-primary/50 hover:bg-primary/90 flex items-center justify-center" onClick={() => setIsCreatePostOpen(true)}>
-              <Plus className="h-8 w-8" />
-            </Button>
+           <Dialog open={isCreatePostOpen} onOpenChange={(isOpen) => { if(!isOpen) resetPostCreation()}}>
+              <DialogTrigger asChild>
+                  <Button size="lg" className="rounded-full h-16 w-16 bg-primary shadow-lg shadow-primary/50 hover:bg-primary/90 flex items-center justify-center">
+                    <Plus className="h-8 w-8" />
+                  </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-md bg-gray-900 border-white/10 text-white">
+                <DialogHeader>
+                  <DialogTitle className="text-xl font-headline">Create a New Post</DialogTitle>
+                   {postStep === 'select' && <DialogDescription className="text-white/60">Share your travel moments with the community.</DialogDescription>}
+                   {postStep === 'capture' && <DialogDescription className="text-white/60">Center your subject in the frame and capture.</DialogDescription>}
+                   {postStep === 'edit' && <DialogDescription className="text-white/60">Add a caption and share your post.</DialogDescription>}
+                </DialogHeader>
+
+                {postStep === 'select' && (
+                    <div className="grid grid-cols-2 gap-4 py-4">
+                        <Button variant="outline" className="h-24 flex-col gap-2 bg-white/5 border-white/20 hover:bg-white/10 hover:text-white" onClick={() => setPostStep('capture')}>
+                            <Camera className="h-8 w-8" />
+                            <span>Use Camera</span>
+                        </Button>
+                        <Button asChild variant="outline" className="h-24 flex-col gap-2 bg-white/5 border-white/20 hover:bg-white/10 hover:text-white">
+                            <label htmlFor="upload-input">
+                                <Upload className="h-8 w-8" />
+                                <span>Upload</span>
+                                <input id="upload-input" type="file" accept="image/*" className="sr-only" onChange={handleFileSelect} />
+                            </label>
+                        </Button>
+                    </div>
+                )}
+
+                {postStep === 'capture' && (
+                    <div className="py-4 space-y-4">
+                        <div className="relative w-full aspect-video bg-black rounded-md overflow-hidden flex items-center justify-center">
+                            <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted />
+                            <canvas ref={canvasRef} className="hidden" />
+                            {hasCameraPermission === false && (
+                                <Alert variant="destructive">
+                                    <AlertTitle>Camera Access Required</AlertTitle>
+                                    <AlertDescription>Please allow camera access to use this feature.</AlertDescription>
+                                </Alert>
+                            )}
+                        </div>
+                         <Button onClick={handleCaptureImage} disabled={!hasCameraPermission} className="w-full">
+                            <Camera className="mr-2 h-4 w-4" /> Capture Photo
+                        </Button>
+                         <Button variant="ghost" onClick={() => setPostStep('select')} className="w-full">Back</Button>
+                    </div>
+                )}
+
+                {postStep === 'edit' && capturedImage && (
+                     <div className="py-4 space-y-4">
+                        <Image src={capturedImage} width={400} height={500} alt="Captured post" className="rounded-md w-full aspect-[4/5] object-cover" />
+                        <div className="relative">
+                            <Textarea 
+                                placeholder="Write a caption..." 
+                                value={caption} 
+                                onChange={(e) => setCaption(e.target.value)}
+                                className="bg-white/10 border-white/20"
+                                rows={3}
+                            />
+                             <Button 
+                                size="sm"
+                                onClick={handleGenerateCaption}
+                                disabled={isGeneratingCaption}
+                                className="absolute bottom-2 right-2 bg-purple-600 hover:bg-purple-700 text-white"
+                            >
+                                {isGeneratingCaption ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Star className="mr-2 h-4 w-4" />}
+                                AI Caption
+                            </Button>
+                        </div>
+                        <div className="flex gap-2">
+                            <Button variant="ghost" onClick={() => setPostStep('select')} className="w-full">Back</Button>
+                            <Button onClick={handleCreatePost} disabled={isPosting || !caption} className="w-full bg-primary hover:bg-primary/90">
+                                {isPosting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4" />}
+                                Share Post
+                            </Button>
+                        </div>
+                     </div>
+                )}
+              </DialogContent>
+           </Dialog>
         </div>
       </div>
-      
-    <Dialog open={isCreatePostOpen} onOpenChange={(isOpen) => { if(!isOpen) resetPostCreation()}}>
-      <DialogContent className="sm:max-w-md bg-gray-900 border-white/10 text-white">
-        <DialogHeader>
-          <DialogTitle className="text-xl font-headline">Create a New Post</DialogTitle>
-           {postStep === 'select' && <DialogDescription className="text-white/60">Share your travel moments with the community.</DialogDescription>}
-           {postStep === 'capture' && <DialogDescription className="text-white/60">Center your subject in the frame and capture.</DialogDescription>}
-           {postStep === 'edit' && <DialogDescription className="text-white/60">Add a caption and share your post.</DialogDescription>}
-        </DialogHeader>
-
-        {postStep === 'select' && (
-            <div className="grid grid-cols-2 gap-4 py-4">
-                <Button variant="outline" className="h-24 flex-col gap-2 bg-white/5 border-white/20 hover:bg-white/10 hover:text-white" onClick={() => setPostStep('capture')}>
-                    <Camera className="h-8 w-8" />
-                    <span>Use Camera</span>
-                </Button>
-                <Button asChild variant="outline" className="h-24 flex-col gap-2 bg-white/5 border-white/20 hover:bg-white/10 hover:text-white">
-                    <label htmlFor="upload-input">
-                        <Upload className="h-8 w-8" />
-                        <span>Upload</span>
-                        <input id="upload-input" type="file" accept="image/*" className="sr-only" onChange={handleFileSelect} />
-                    </label>
-                </Button>
-            </div>
-        )}
-
-        {postStep === 'capture' && (
-            <div className="py-4 space-y-4">
-                <div className="relative w-full aspect-video bg-black rounded-md overflow-hidden flex items-center justify-center">
-                    <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted />
-                    <canvas ref={canvasRef} className="hidden" />
-                    {hasCameraPermission === false && (
-                        <Alert variant="destructive">
-                            <AlertTitle>Camera Access Required</AlertTitle>
-                            <AlertDescription>Please allow camera access to use this feature.</AlertDescription>
-                        </Alert>
-                    )}
-                </div>
-                 <Button onClick={handleCaptureImage} disabled={!hasCameraPermission} className="w-full">
-                    <Camera className="mr-2 h-4 w-4" /> Capture Photo
-                </Button>
-                 <Button variant="ghost" onClick={() => setPostStep('select')} className="w-full">Back</Button>
-            </div>
-        )}
-
-        {postStep === 'edit' && capturedImage && (
-             <div className="py-4 space-y-4">
-                <Image src={capturedImage} width={400} height={500} alt="Captured post" className="rounded-md w-full aspect-[4/5] object-cover" />
-                <div className="relative">
-                    <Textarea 
-                        placeholder="Write a caption..." 
-                        value={caption} 
-                        onChange={(e) => setCaption(e.target.value)}
-                        className="bg-white/10 border-white/20"
-                        rows={3}
-                    />
-                     <Button 
-                        size="sm"
-                        onClick={handleGenerateCaption}
-                        disabled={isGeneratingCaption}
-                        className="absolute bottom-2 right-2 bg-purple-600 hover:bg-purple-700 text-white"
-                    >
-                        {isGeneratingCaption ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Star className="mr-2 h-4 w-4" />}
-                        AI Caption
-                    </Button>
-                </div>
-                <div className="flex gap-2">
-                    <Button variant="ghost" onClick={() => setPostStep('capture')} className="w-full">Retake</Button>
-                    <Button onClick={handleCreatePost} disabled={isPosting || !caption} className="w-full bg-primary hover:bg-primary/90">
-                        {isPosting ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Send className="mr-2 h-4 w-4" />}
-                        Share Post
-                    </Button>
-                </div>
-             </div>
-        )}
-
-      </DialogContent>
-    </Dialog>
     </>
   );
 }
+
