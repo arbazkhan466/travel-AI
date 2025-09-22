@@ -16,9 +16,10 @@ import {
 } from "@/components/ui/card"
 import { useAuth } from "@/hooks/use-auth";
 import { useEffect, useState } from "react";
-import { getPersonalizedSuggestions, Suggestion } from "@/ai/flows/get-personalized-suggestions";
+import { getPersonalizedSuggestions } from "@/ai/flows/get-personalized-suggestions";
 import { doc, getDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
+import type { Suggestion } from "@/ai/schemas";
 
 interface UserProfile {
     travelStyle?: string;

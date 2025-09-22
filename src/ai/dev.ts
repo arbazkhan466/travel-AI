@@ -10,3 +10,5 @@ import '@/ai/flows/handle-booking.ts';
 import '@/ai/flows/generate-post-caption.ts';
 import '@/ai/flows/get-personalized-suggestions.ts';
 
+// @ts-ignore
+import type {} from '@/ai/schemas.ts';
