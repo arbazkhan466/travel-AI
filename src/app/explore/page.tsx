@@ -1,4 +1,5 @@
 
+
 'use client'
 
 import { useState, useEffect, useRef } from 'react';
@@ -82,6 +83,7 @@ export default function ExplorePage() {
     const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
     const [filteredUsers, setFilteredUsers] = useState<UserProfile[]>([]);
     const [isLoadingUsers, setIsLoadingUsers] = useState(false);
+    const [currentUserProfile, setCurrentUserProfile] = useState<UserProfile | null>(null);
     
     // Create Post State
     const [isCreatePostOpen, setIsCreatePostOpen] = useState(false);
@@ -121,6 +123,25 @@ export default function ExplorePage() {
     useEffect(() => {
         if (!user) return;
         setIsLoadingUsers(true);
+
+        // Fetch current user's profile
+        const userDocRef = doc(db, 'users', user.uid);
+        const unsubUser = onSnapshot(userDocRef, (doc) => {
+            if (doc.exists()) {
+                const data = doc.data();
+                setCurrentUserProfile({
+                    uid: doc.id,
+                    displayName: data.displayName || 'Unnamed User',
+                    email: data.email,
+                    photoURL: data.photoURL,
+                    followers: data.followers || Math.floor(Math.random() * 1000), // mock
+                    following: data.following || Math.floor(Math.random() * 500), // mock
+                    streak: data.streak || Math.floor(Math.random() * 50), // mock
+                })
+            }
+        });
+
+        // Fetch all other users
         const q = query(collection(db, 'users'));
         const unsubscribe = onSnapshot(q, async (querySnapshot) => {
           const usersData: UserProfile[] = [];
@@ -143,7 +164,10 @@ export default function ExplorePage() {
             console.error("Error fetching all users:", error);
             setIsLoadingUsers(false);
         });
-        return () => unsubscribe();
+        return () => {
+            unsubscribe();
+            unsubUser();
+        }
     }, [user]);
 
 
@@ -463,11 +487,13 @@ export default function ExplorePage() {
                                 <div className="flex items-center justify-between p-3 rounded-lg bg-white/10">
                                     <div>
                                         <p className="font-bold text-lg">Your Stats</p>
-                                        <div className="text-xs text-white/60 flex gap-3">
-                                            <span>🔥 12</span>
-                                            <span>1.2k followers</span>
-                                            <span>240 following</span>
-                                        </div>
+                                        {currentUserProfile && (
+                                            <div className="text-xs text-white/60 flex gap-3">
+                                                <span>🔥 {currentUserProfile.streak}</span>
+                                                <span>{currentUserProfile.followers} followers</span>
+                                                <span>{currentUserProfile.following} following</span>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
                                 <div>
@@ -668,4 +694,3 @@ export default function ExplorePage() {
     </>
   );
 }
-
