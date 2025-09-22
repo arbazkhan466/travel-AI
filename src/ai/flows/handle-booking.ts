@@ -227,7 +227,8 @@ export async function handleBooking(
 const prompt = ai.definePrompt({
   name: 'handleBookingPrompt',
   tools: [findBookings],
-  prompt: `You are an expert travel agent. Use the findBookings tool to search for the requested booking type based on the provided search parameters.`,
+  system: `You are an expert travel agent. Your task is to use the findBookings tool to search for the requested booking type based on the provided search parameters. You must always call the findBookings tool.`,
+  input: { schema: HandleBookingInputSchema },
 });
 
 const handleBookingFlow = ai.defineFlow(
@@ -239,10 +240,11 @@ const handleBookingFlow = ai.defineFlow(
   async (input) => {
     try {
         const llmResponse = await prompt(input);
-        const toolResponse = llmResponse.toolRequest?.tool?.('findBookings');
+        const toolResponse = await llmResponse.toolRequest();
+        const toolOutput = toolResponse.tool?.("findBookings")?.output;
         
-        if (toolResponse?.output?.results) {
-             return { results: toolResponse.output.results };
+        if (toolOutput?.results) {
+             return { results: toolOutput.results };
         }
 
         // Fallback or error handling if the tool doesn't respond as expected
@@ -258,5 +260,3 @@ const handleBookingFlow = ai.defineFlow(
     }
   }
 );
-
-    
