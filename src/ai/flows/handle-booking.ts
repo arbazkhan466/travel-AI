@@ -227,20 +227,7 @@ export async function handleBooking(
 const prompt = ai.definePrompt({
   name: 'handleBookingPrompt',
   tools: [findBookings],
-  prompt: `You are a booking agent for a travel super-app. Your task is to use the findBookings tool to find available options based on the user's search criteria.
-  
-Do not make up results. Only use the results provided by the findBookings tool.
-
-Booking Type: {{{bookingType}}}
-Currency for prices: {{#if currency}}{{{currency}}}{{else}}USD{{/if}}
-Search Parameters:
-{{#each searchParams}}
-- {{@key}}: {{{this}}}
-{{/each}}
-
-Call the findBookings tool with the exact bookingType, searchParams, and currency provided.
-Return the results from the tool directly.
-`,
+  prompt: `You are an expert travel agent. Use the findBookings tool to search for the requested booking type based on the provided search parameters.`,
 });
 
 const handleBookingFlow = ai.defineFlow(
