@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
-import { Heart, MessageSquare, Send, Bookmark, Star, MapPin, Users, Flame, Award, Globe, Search, Plus, Camera, Upload, X, Loader2, UserPlus, UserCheck } from 'lucide-react';
+import { Heart, MessageSquare, Send, Bookmark, Star, MapPin, Users, Flame, Award, Globe, Search, Plus, Camera, Upload, X, Loader2, UserPlus, Check } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { generatePostCaption, GeneratePostCaptionInput } from '@/ai/flows/generate-post-caption';
 import { db } from '@/lib/firebase/client';
-import { collection, addDoc, serverTimestamp, query, orderBy, getDocs, where, onSnapshot, doc, setDoc } from "firebase/firestore";
+import { collection, addDoc, serverTimestamp, query, orderBy, getDocs, where, onSnapshot, doc, setDoc, getDoc } from "firebase/firestore";
 import { useAuth } from '@/hooks/use-auth';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -56,6 +56,9 @@ type UserProfile = {
   displayName: string;
   email: string;
   photoURL?: string;
+  followers?: number;
+  following?: number;
+  streak?: number;
 };
 
 type Post = {
@@ -118,16 +121,20 @@ export default function ExplorePage() {
     useEffect(() => {
         if (!user) return;
         setIsLoadingUsers(true);
-        const q = query(collection(db, 'users'), where('__name__', '!=', user.uid));
+        const q = query(collection(db, 'users'));
         const unsubscribe = onSnapshot(q, async (querySnapshot) => {
           const usersData: UserProfile[] = [];
           querySnapshot.forEach((doc) => {
+            if (doc.id === user.uid) return;
             const data = doc.data();
             usersData.push({
               uid: doc.id,
               displayName: data.displayName || 'Unnamed User',
               email: data.email,
               photoURL: data.photoURL,
+              followers: data.followers || Math.floor(Math.random() * 1000), // mock
+              following: data.following || Math.floor(Math.random() * 500), // mock
+              streak: data.streak || Math.floor(Math.random() * 50), // mock
             });
           });
           setAllUsers(usersData);
@@ -195,10 +202,10 @@ export default function ExplorePage() {
             status: 'pending',
             createdAt: serverTimestamp(),
           });
-          toast({ title: 'Success', description: `Friend request sent to ${targetUser.displayName}.` });
+          toast({ title: 'Success', description: `Follow request sent to ${targetUser.displayName}.` });
         } catch (error) {
-          console.error('Error sending friend request:', error);
-          toast({ variant: 'destructive', title: 'Error', description: 'Could not send friend request.' });
+          console.error('Error sending follow request:', error);
+          toast({ variant: 'destructive', title: 'Error', description: 'Could not send follow request.' });
         }
     };
 
@@ -288,6 +295,17 @@ export default function ExplorePage() {
     
     const UserCard = ({ targetUser }: { targetUser: UserProfile }) => {
         const [requestSent, setRequestSent] = useState(false);
+        const [isFriend, setIsFriend] = useState(false);
+
+        useEffect(() => {
+            if(!user) return;
+            const friendDocRef = doc(db, `users/${user.uid}/friends`, targetUser.uid);
+            const unsub = onSnapshot(friendDocRef, (doc) => {
+                setIsFriend(doc.exists());
+            });
+            return () => unsub();
+        }, [targetUser.uid, user]);
+
 
         return (
             <div className="flex items-center justify-between p-3 rounded-lg bg-white/10">
@@ -295,7 +313,11 @@ export default function ExplorePage() {
                 <Avatar className="h-12 w-12"><AvatarImage src={targetUser.photoURL}/><AvatarFallback>{targetUser.displayName[0]}</AvatarFallback></Avatar>
                 <div>
                     <p className="font-bold flex items-center gap-1.5">{targetUser.displayName}</p>
-                    <p className="text-xs text-white/60">{targetUser.email}</p>
+                    <div className="flex items-center gap-3 text-xs text-white/60">
+                        <span><Flame className="inline h-3 w-3 text-orange-400" /> {targetUser.streak}</span>
+                        <span>{targetUser.followers} followers</span>
+                        <span>{targetUser.following} following</span>
+                    </div>
                 </div>
             </div>
              <Button
@@ -304,11 +326,11 @@ export default function ExplorePage() {
                     handleSendRequest(targetUser);
                     setRequestSent(true);
                 }}
-                disabled={requestSent}
-                variant="outline"
-                className="bg-transparent border-accent text-accent hover:bg-accent hover:text-accent-foreground"
+                disabled={requestSent || isFriend}
+                variant={isFriend ? "secondary" : "outline"}
+                className="bg-transparent border-accent text-accent hover:bg-accent hover:text-accent-foreground disabled:bg-accent/50 disabled:border-transparent disabled:text-white"
             >
-                {requestSent ? <><UserCheck className="mr-2 h-4 w-4" />Sent</> : <><UserPlus className="mr-2 h-4 w-4" />Connect</>}
+                {isFriend ? <><Check className="mr-2 h-4 w-4" />Following</> : (requestSent ? <><Check className="mr-2 h-4 w-4" />Sent</> : <><UserPlus className="mr-2 h-4 w-4" />Follow</>)}
             </Button>
         </div>
         );
@@ -440,10 +462,13 @@ export default function ExplorePage() {
                             <CardContent className="space-y-4">
                                 <div className="flex items-center justify-between p-3 rounded-lg bg-white/10">
                                     <div>
-                                        <p className="font-bold text-lg">Your Streak</p>
-                                        <p className="text-xs text-muted-foreground">3 Challenges, 2 Activities Today</p>
+                                        <p className="font-bold text-lg">Your Stats</p>
+                                        <div className="text-xs text-white/60 flex gap-3">
+                                            <span>🔥 12</span>
+                                            <span>1.2k followers</span>
+                                            <span>240 following</span>
+                                        </div>
                                     </div>
-                                    <p className="text-4xl font-bold">🔥 12</p>
                                 </div>
                                 <div>
                                     <h4 className="font-semibold mb-2">Friends Leaderboard</h4>
@@ -503,7 +528,7 @@ export default function ExplorePage() {
                                           <p className="text-xs text-muted-foreground">{traveler.distance} | 🔥 {traveler.streak} days streak</p>
                                       </div>
                                   </div>
-                                  <Button size="sm" variant="outline" className="bg-transparent border-accent text-accent hover:bg-accent hover:text-accent-foreground">Connect</Button>
+                                  <Button size="sm" variant="outline" className="bg-transparent border-accent text-accent hover:bg-accent hover:text-accent-foreground">Follow</Button>
                               </div>
                           ))}
                       </CardContent>
@@ -643,3 +668,4 @@ export default function ExplorePage() {
     </>
   );
 }
+
