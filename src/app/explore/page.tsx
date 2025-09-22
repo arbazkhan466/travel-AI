@@ -397,6 +397,8 @@ export default function ExplorePage() {
                                             {currentUserProfile && (
                                                 <div className="text-xs text-white/60 flex gap-3">
                                                     <span>🔥 {currentUserProfile.streak}</span>
+                                                    <span>{currentUserProfile.followers} followers</span>
+                                                    <span>{currentUserProfile.following} following</span>
                                                 </div>
                                             )}
                                          </div>

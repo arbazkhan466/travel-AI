@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import Link from 'next/link';
@@ -54,7 +55,7 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
 
   const NavLink = ({ href, label, icon: Icon }: { href: string; label: string; icon: React.ElementType }) => {
     // Special check for dynamic profile routes
-    const isActive = pathname.startsWith('/profile') && href.startsWith('/profile') ? pathname === href : pathname === href;
+    const isActive = pathname.startsWith('/profile') && href.startsWith('/profile') ? true : pathname === href;
 
     return (
         <Link
@@ -88,7 +89,7 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
         <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
           <h3 className="px-3 py-2 text-xs font-semibold text-muted-foreground/80 tracking-wider">MENU</h3>
           {navItems.map((item) => (
-             <NavLink key={item.href} href={item.href === '/profile' ? `/profile` : item.href} label={item.label} icon={item.icon} />
+             <NavLink key={item.href} href={item.href === '/profile' && user ? `/profile/${user.uid}` : item.href} label={item.label} icon={item.icon} />
           ))}
           <h3 className="px-3 pt-4 pb-2 text-xs font-semibold text-muted-foreground/80 tracking-wider">TOOLS</h3>
           {toolItems.map((item) => (
