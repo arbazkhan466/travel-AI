@@ -75,18 +75,31 @@ export default function BookingsPage() {
     const [selectedBooking, setSelectedBooking] = useState<BookingItem | null>(null);
     const [isProcessingPayment, setIsProcessingPayment] = useState(false);
 
+    const getBookingPrice = (item: BookingItem | null): string => {
+        if (!item) return 'N/A';
+        if ('price' in item) return item.price;
+        if ('pricePerDay' in item) return item.pricePerDay;
+        if ('pricePerHour' in item) return item.pricePerHour;
+        if ('fare' in item) return item.fare;
+        if ('priceRange' in item) return item.priceRange; // For restaurants, could be '$$'
+        return 'N/A';
+    }
+
+    const getBookingPriceAsNumber = (item: BookingItem | null): number => {
+        const priceStr = getBookingPrice(item);
+        if (priceStr) {
+            const price = parseFloat(priceStr.replace(/[^0-9.-]+/g,""));
+            return isNaN(price) ? 0 : price;
+        }
+        return 0;
+    }
+
+
     const filteredResults = useMemo(() => {
         return results.filter(item => {
-            let priceStr: string | undefined;
-
-            if ('price' in item) priceStr = item.price;
-            else if ('pricePerDay' in item) priceStr = item.pricePerDay;
-            else if ('pricePerHour' in item) priceStr = item.pricePerHour;
-            else if ('fare' in item) priceStr = item.fare;
-            
-            if (priceStr) {
-                const price = parseFloat(priceStr.replace(/[^0-9.-]+/g,""));
-                return price >= priceRange[0] && price <= priceRange[1];
+            const price = getBookingPriceAsNumber(item);
+            if (price > 0) {
+                 return price >= priceRange[0] && price <= priceRange[1];
             }
 
             if ('priceRange' in item) { // For restaurants
@@ -99,18 +112,7 @@ export default function BookingsPage() {
 
     useEffect(() => {
         if (results.length > 0) {
-            const prices = results.map(item => {
-                let priceStr: string | undefined;
-                if ('price' in item) priceStr = item.price;
-                else if ('pricePerDay' in item) priceStr = item.pricePerDay;
-                else if ('pricePerHour' in item) priceStr = item.pricePerHour;
-                else if ('fare' in item) priceStr = item.fare;
-
-                if (priceStr) {
-                    return parseFloat(priceStr.replace(/[^0-9.-]+/g,""));
-                }
-                return 0;
-            }).filter(p => p > 0);
+            const prices = results.map(item => getBookingPriceAsNumber(item)).filter(p => p > 0);
 
             const max = prices.length > 0 ? Math.max(...prices) : 0;
             if(max > 0) {
@@ -221,16 +223,6 @@ export default function BookingsPage() {
             setIsProcessingPayment(false);
             setIsPaymentDialogOpen(false);
         }
-    }
-
-    const getBookingPrice = (item: BookingItem | null) => {
-        if (!item) return 'N/A';
-        if ('price' in item) return item.price;
-        if ('pricePerDay' in item) return item.pricePerDay;
-        if ('pricePerHour' in item) return item.pricePerHour;
-        if ('fare' in item) return item.fare;
-        if ('priceRange' in item) return item.priceRange; // For restaurants, could be '$$'
-        return 'N/A';
     }
     
     const getBookingName = (item: BookingItem | null) => {
@@ -626,7 +618,14 @@ export default function BookingsPage() {
                     <p className="text-white/80">Scan to pay with any UPI app</p>
                     <div className="w-48 h-48 bg-white my-4 flex items-center justify-center rounded-md">
                         {/* Placeholder for QR Code */}
-                        <Image src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=roam-ai@mock&pn=RoamAI&am=1" width={150} height={150} alt="UPI QR Code" data-ai-hint="qr code" />
+                        <Image 
+                          src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=roam-ai@mock&pn=RoamAI&am=${getBookingPriceAsNumber(selectedBooking)}`}
+                          width={150} 
+                          height={150} 
+                          alt="UPI QR Code"
+                          key={selectedBooking ? getBookingPrice(selectedBooking) : 'qr'} // Force re-render
+                          data-ai-hint="qr code" 
+                        />
                     </div>
                     <p className="font-bold text-2xl">{getBookingPrice(selectedBooking)}</p>
                     <div className="w-full flex items-center my-4">
