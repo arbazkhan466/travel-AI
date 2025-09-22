@@ -83,7 +83,7 @@ const BikeResultSchema = z.object({
 const RestaurantResultSchema = z.object({
     name: z.string().describe("The name of the restaurant."),
     cuisine: z.string().describe("The type of cuisine."),
-    priceRange: z.string().describe("The price range, e.g., '$$' or '$$$'."),
+    priceRange: z.string().describe("The price range, e.g., \'$$\' or \'$$$\'."),
     rating: z.number().describe("The customer rating out of 5."),
     imageUrl: z.string().describe("A placeholder image URL for the restaurant."),
     aiHint: z.string().describe('An AI hint for the image, e.g., "restaurant interior".'),
@@ -240,6 +240,11 @@ const handleBookingFlow = ai.defineFlow(
   async (input) => {
     try {
         const llmResponse = await prompt(input);
+        
+        if (!llmResponse.toolRequest) {
+          return { results: [], error: "The AI model did not request any tools. Cannot process booking." };
+        }
+
         const toolResponse = await llmResponse.toolRequest();
         const toolOutput = toolResponse.tool?.("findBookings")?.output;
         
@@ -252,7 +257,7 @@ const handleBookingFlow = ai.defineFlow(
 
     } catch (e: any) {
         console.error(e);
-        if (e.message.includes('503 Service Unavailable') || e.message.includes('overloaded')) {
+        if (e.message && (e.message.includes('503') || e.message.includes('Service Unavailable') || e.message.includes('overloaded'))) {
             return { results: [], error: "The booking service is temporarily overloaded. Please try again in a few moments." };
         }
         // For other errors, you might want to return a more generic error message
@@ -260,3 +265,5 @@ const handleBookingFlow = ai.defineFlow(
     }
   }
 );
+
+    
