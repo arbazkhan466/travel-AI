@@ -377,41 +377,85 @@ export default function ExplorePage() {
           </TabsList>
 
           <TabsContent value="global">
-             <div className="max-w-4xl mx-auto px-4">
-                 <div className="mb-6">
-                    <div className="relative">
-                        <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-white/50" />
-                        <Input
-                            type="text"
-                            placeholder="Search for travelers by name or email..."
-                            value={searchTerm}
-                            onChange={handleSearch}
-                            className="w-full bg-white/10 border-white/20 rounded-full pl-12 h-12 text-lg focus:ring-accent"
-                        />
-                        {searchTerm && <Button variant="ghost" size="icon" className="absolute right-4 top-1/2 -translate-y-1/2" onClick={() => {setSearchTerm(''); setFilteredUsers([])}}><X className="h-5 w-5"/></Button>}
-                    </div>
-                </div>
-
-                {searchTerm && (
-                    <Card className="mb-6 bg-white/5 border-white/10 backdrop-blur-sm">
-                        <CardHeader><CardTitle>Search Results ({filteredUsers.length})</CardTitle></CardHeader>
-                        <CardContent className="grid md:grid-cols-2 gap-4">
-                            {isLoadingUsers ? <Loader2 className="animate-spin" /> : filteredUsers.length > 0 ? (
-                                filteredUsers.map(u => <UserCard key={u.uid} targetUser={u} />)
-                            ) : (
-                                <p className="text-white/60 col-span-2 text-center">No users found.</p>
-                            )}
-                        </CardContent>
-                    </Card>
-                )}
-
+             <div className="max-w-7xl mx-auto px-4">
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 items-start">
-                    {/* Center Column: Stories & Main Feed */}
-                    <main className="lg:col-span-4 lg:col-start-1 xl:col-span-2 xl:col-start-2 space-y-6">
+                    {/* Left Column: Streaks & Profile */}
+                    <aside className="hidden lg:block lg:col-span-1 space-y-6 sticky top-20">
+                        <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2"><Flame className="text-orange-500" /> Travel Streaks</CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <div className="flex items-center justify-between p-3 rounded-lg bg-white/10">
+                                    <div className="flex items-center gap-3">
+                                         <Avatar className="h-10 w-10">
+                                             <AvatarImage src={currentUserProfile?.photoURL} />
+                                             <AvatarFallback>{currentUserProfile?.displayName?.[0]}</AvatarFallback>
+                                         </Avatar>
+                                         <div>
+                                            <p className="font-bold">Your Stats</p>
+                                            {currentUserProfile && (
+                                                <div className="text-xs text-white/60 flex gap-3">
+                                                    <span>🔥 {currentUserProfile.streak}</span>
+                                                </div>
+                                            )}
+                                         </div>
+                                    </div>
+                                    <Link href="/profile">
+                                        <Button variant="ghost" size="sm">View</Button>
+                                    </Link>
+                                </div>
+                                <div>
+                                    <h4 className="font-semibold mb-2 text-sm">Friends Leaderboard</h4>
+                                    <div className="space-y-2">
+                                    {allTravelers.slice(0,3).map(t => (
+                                        <div key={t.name} className="flex items-center justify-between text-sm">
+                                            <div className="flex items-center gap-2">
+                                                <Avatar className="h-8 w-8"><AvatarImage src={t.avatar}/><AvatarFallback>{t.name[0]}</AvatarFallback></Avatar>
+                                                <span className="w-24 truncate">{t.name}</span>
+                                            </div>
+                                            <span className="font-bold text-orange-400">🔥 {t.streak}</span>
+                                        </div>
+                                    ))}
+                                    </div>
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </aside>
+                    
+                    {/* Center Column: Search, Stories & Main Feed */}
+                    <main className="lg:col-span-2 space-y-6">
+                         <div className="mb-6">
+                            <div className="relative">
+                                <Search className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-white/50" />
+                                <Input
+                                    type="text"
+                                    placeholder="Search places, trips, or people..."
+                                    value={searchTerm}
+                                    onChange={handleSearch}
+                                    className="w-full bg-white/10 border-white/20 rounded-full pl-12 h-12 text-lg focus:ring-accent"
+                                />
+                                {searchTerm && <Button variant="ghost" size="icon" className="absolute right-4 top-1/2 -translate-y-1/2" onClick={() => {setSearchTerm(''); setFilteredUsers([])}}><X className="h-5 w-5"/></Button>}
+                            </div>
+                        </div>
+
+                        {searchTerm && (
+                            <Card className="mb-6 bg-white/5 border-white/10 backdrop-blur-sm">
+                                <CardHeader><CardTitle>Search Results ({filteredUsers.length})</CardTitle></CardHeader>
+                                <CardContent className="grid md:grid-cols-1 gap-4">
+                                    {isLoadingUsers ? <Loader2 className="animate-spin" /> : filteredUsers.length > 0 ? (
+                                        filteredUsers.map(u => <UserCard key={u.uid} targetUser={u} />)
+                                    ) : (
+                                        <p className="text-white/60 col-span-1 text-center">No users found matching '{searchTerm}'.</p>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        )}
+
                         {/* Travel Stories */}
                         <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
                             <CardContent className="p-4">
-                                <div className="flex space-x-4 overflow-x-auto pb-2">
+                                <div className="flex space-x-4 overflow-x-auto pb-2 -mx-4 px-4">
                                 {stories.map((story, i) => (
                                     <div key={i} className="text-center shrink-0 flex flex-col items-center">
                                         <button className="relative">
@@ -481,53 +525,16 @@ export default function ExplorePage() {
                         )}
                     </main>
 
-                    {/* Left Column: Streaks */}
-                    <aside className="hidden xl:block xl:col-span-1 xl:col-start-1 space-y-6">
-                        <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2"><Flame className="text-orange-500" /> Travel Streaks</CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="flex items-center justify-between p-3 rounded-lg bg-white/10">
-                                    <div>
-                                        <p className="font-bold text-lg">Your Stats</p>
-                                        {currentUserProfile && (
-                                            <div className="text-xs text-white/60 flex gap-3">
-                                                <span>🔥 {currentUserProfile.streak}</span>
-                                                <span>{currentUserProfile.followers} followers</span>
-                                                <span>{currentUserProfile.following} following</span>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                                <div>
-                                    <h4 className="font-semibold mb-2">Friends Leaderboard</h4>
-                                    <div className="space-y-2">
-                                    {allTravelers.slice(0,3).map(t => (
-                                        <div key={t.name} className="flex items-center justify-between text-sm">
-                                            <div className="flex items-center gap-2">
-                                                <Avatar className="h-8 w-8"><AvatarImage src={t.avatar}/><AvatarFallback>{t.name[0]}</AvatarFallback></Avatar>
-                                                <span>{t.name}</span>
-                                            </div>
-                                            <span className="font-bold">🔥 {t.streak}</span>
-                                        </div>
-                                    ))}
-                                    </div>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    </aside>
-                    
                     {/* Right Column: Challenges */}
-                    <aside className="hidden xl:block xl:col-span-1 xl:col-start-4 space-y-6">
+                    <aside className="hidden lg:block lg:col-span-1 space-y-6 sticky top-20">
                         <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-2"><Award /> Spot Challenges</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-4">
                                 {challenges.slice(0,2).map(c => (
-                                    <div key={c.title} className="relative rounded-lg overflow-hidden h-24">
-                                        <Image src={c.image} alt={c.title} layout="fill" objectFit="cover" className="opacity-40" data-ai-hint={c.aiHint}/>
+                                    <div key={c.title} className="relative rounded-lg overflow-hidden h-24 group cursor-pointer">
+                                        <Image src={c.image} alt={c.title} layout="fill" objectFit="cover" className="opacity-40 group-hover:opacity-60 transition-opacity" data-ai-hint={c.aiHint}/>
                                         <div className="absolute inset-0 bg-black/40 p-3 flex flex-col justify-end">
                                             <p className="font-bold text-sm">{c.title}</p>
                                             <p className="text-xs text-yellow-400">Reward: {c.reward}</p>
