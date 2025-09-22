@@ -1,7 +1,8 @@
+
 // src/lib/firebase/client.ts
 import {initializeApp, getApp, getApps} from 'firebase/app';
 import {getAuth} from 'firebase/auth';
-import { getFirestore } from 'firebase/firestore';
+import { getFirestore, initializeFirestore, enableIndexedDbPersistence } from 'firebase/firestore';
 
 const firebaseConfig = {
   projectId: 'studio-6965978394-53c2e',
@@ -16,6 +17,21 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
 const auth = getAuth(app);
-const db = getFirestore(app);
+const db = initializeFirestore(app, {});
+
+try {
+  enableIndexedDbPersistence(db);
+} catch (error: any) {
+    if (error.code == 'failed-precondition') {
+        console.warn(
+            'Multiple tabs open, persistence can only be enabled in one tab at a a time.'
+        );
+    } else if (error.code == 'unimplemented') {
+        console.warn(
+            'The current browser does not support all of the features required to enable persistence.'
+        );
+    }
+}
+
 
 export {app, auth, db};
