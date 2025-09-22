@@ -1,3 +1,4 @@
+
 'use client';
 
 import Link from 'next/link';
@@ -22,6 +23,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Logo } from './icons';
 import { Button } from './ui/button';
+import { useAuth } from '@/hooks/use-auth';
 
 interface MainSidebarProps {
   isMobile?: boolean;
@@ -29,6 +31,7 @@ interface MainSidebarProps {
 
 export function MainSidebar({ isMobile = false }: MainSidebarProps) {
   const pathname = usePathname();
+  const { user } = useAuth();
 
   const navItems = [
     { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -38,7 +41,7 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
     { href: '/explore', label: 'Explore', icon: Compass },
     { href: '/challenges', label: 'Challenges', icon: Star },
     { href: '/friends', label: 'Friends', icon: Users },
-    { href: '/profile', label: 'Profile', icon: User },
+    { href: `/profile`, label: 'Profile', icon: User },
   ];
 
   const toolItems = [
@@ -49,18 +52,23 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
     { href: '/tools?tab=personal-ai', label: 'Personal AI', icon: Bot },
   ];
 
-  const NavLink = ({ href, label, icon: Icon }: { href: string; label: string; icon: React.ElementType }) => (
-    <Link
-      href={href}
-      className={cn(
-        'flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary',
-        pathname === href ? 'bg-muted text-primary' : ''
-      )}
-    >
-      <Icon className="h-4 w-4" />
-      {label}
-    </Link>
-  );
+  const NavLink = ({ href, label, icon: Icon }: { href: string; label: string; icon: React.ElementType }) => {
+    // Special check for dynamic profile routes
+    const isActive = pathname.startsWith('/profile') && href.startsWith('/profile') ? pathname === href : pathname === href;
+
+    return (
+        <Link
+        href={href}
+        className={cn(
+            'flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-all hover:text-primary',
+            isActive ? 'bg-muted text-primary' : ''
+        )}
+        >
+        <Icon className="h-4 w-4" />
+        {label}
+        </Link>
+    )
+  };
 
   return (
     <div className="flex h-full max-h-screen flex-col gap-2">
@@ -80,7 +88,7 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
         <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
           <h3 className="px-3 py-2 text-xs font-semibold text-muted-foreground/80 tracking-wider">MENU</h3>
           {navItems.map((item) => (
-            <NavLink key={item.href} {...item} />
+             <NavLink key={item.href} href={item.href === '/profile' ? `/profile` : item.href} label={item.label} icon={item.icon} />
           ))}
           <h3 className="px-3 pt-4 pb-2 text-xs font-semibold text-muted-foreground/80 tracking-wider">TOOLS</h3>
           {toolItems.map((item) => (

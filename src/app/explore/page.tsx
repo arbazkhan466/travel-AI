@@ -4,6 +4,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { Heart, MessageSquare, Send, Bookmark, Star, MapPin, Users, Flame, Award, Globe, Search, Plus, Camera, Upload, X, Loader2, UserPlus, Check } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -334,9 +335,12 @@ export default function ExplorePage() {
         return (
             <div className="flex items-center justify-between p-3 rounded-lg bg-white/10">
             <div className="flex items-center gap-3">
-                <Avatar className="h-12 w-12"><AvatarImage src={targetUser.photoURL}/><AvatarFallback>{targetUser.displayName[0]}</AvatarFallback></Avatar>
+                <Avatar className="h-12 w-12">
+                    <Link href={`/profile/${targetUser.uid}`}><AvatarImage src={targetUser.photoURL}/></Link>
+                    <AvatarFallback>{targetUser.displayName[0]}</AvatarFallback>
+                </Avatar>
                 <div>
-                    <p className="font-bold flex items-center gap-1.5">{targetUser.displayName}</p>
+                     <Link href={`/profile/${targetUser.uid}`} className="font-bold flex items-center gap-1.5 hover:underline">{targetUser.displayName}</Link>
                     <div className="flex items-center gap-3 text-xs text-white/60">
                         <span><Flame className="inline h-3 w-3 text-orange-400" /> {targetUser.streak}</span>
                         <span>{targetUser.followers} followers</span>

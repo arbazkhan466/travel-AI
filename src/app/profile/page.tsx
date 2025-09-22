@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/hooks/use-auth.tsx"
-import { Award, Camera, Loader2, Shield, Star } from "lucide-react"
+import { Award, Camera, Loader2, Shield, Star, Users, Briefcase } from "lucide-react"
 import { useEffect, useState } from "react"
 import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore"
 import { db } from "@/lib/firebase/client"
@@ -36,6 +36,9 @@ interface UserProfile {
     photoURL: string;
     travelStyle: string;
     interests: string;
+    followers?: number;
+    following?: number;
+    trips?: number;
 }
 
 export default function ProfilePage() {
@@ -48,6 +51,9 @@ export default function ProfilePage() {
         photoURL: user?.photoURL || '',
         travelStyle: '',
         interests: '',
+        followers: 0,
+        following: 0,
+        trips: 0,
     });
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
@@ -58,7 +64,21 @@ export default function ProfilePage() {
                 const userDocRef = doc(db, "users", user.uid);
                 const userDoc = await getDoc(userDocRef);
                 if (userDoc.exists()) {
-                    setProfile(prev => ({ ...prev, ...userDoc.data() }));
+                    const data = userDoc.data();
+                    setProfile(prev => ({ 
+                        ...prev, 
+                        ...data,
+                        followers: data.followers || Math.floor(Math.random() * 1000), // mock
+                        following: data.following || Math.floor(Math.random() * 500), // mock
+                        trips: (data.bookings || []).length
+                    }));
+                } else {
+                     setProfile(prev => ({ 
+                        ...prev,
+                        followers: Math.floor(Math.random() * 1000), // mock
+                        following: Math.floor(Math.random() * 500), // mock
+                        trips: 0
+                    }));
                 }
             }
             setIsLoading(false);
@@ -133,81 +153,104 @@ export default function ProfilePage() {
     }
 
   return (
-    <div className="grid gap-6 md:grid-cols-3">
-      <div className="md:col-span-2 space-y-6">
-        <h1 className="text-3xl font-bold tracking-tight font-headline">Your Profile</h1>
-        <Card>
-          <CardHeader>
-            <CardTitle>Personal Information</CardTitle>
-            <CardDescription>Update your photo and personal details here.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex items-center gap-4">
-                <Avatar className="h-20 w-20">
-                    <AvatarImage src={profile.photoURL || "https://picsum.photos/id/237/80/80"} data-ai-hint="user avatar" />
-                    <AvatarFallback>{profile.displayName?.[0] || profile.email?.[0]}</AvatarFallback>
-                </Avatar>
-                <Button variant="outline">Change Photo</Button>
-            </div>
-            <div className="grid md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                    <Label htmlFor="displayName">Full Name</Label>
-                    <Input id="displayName" name="displayName" value={profile.displayName} onChange={handleInputChange} />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="email">Email</Label>
-                    <Input id="email" name="email" type="email" value={profile.email} readOnly/>
-                </div>
-            </div>
-             <Button onClick={handleUpdateProfile} disabled={isSaving}>
-                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Update Profile
-            </Button>
-          </CardContent>
-        </Card>
-        
-        <Card>
-          <CardHeader>
-            <CardTitle>Travel Preferences</CardTitle>
-            <CardDescription>Help our AI tailor the perfect trips for you.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="travelStyle">Travel Style</Label>
-              <Input id="travelStyle" name="travelStyle" placeholder="e.g., Backpacking, Luxury, Family, Adventure" value={profile.travelStyle} onChange={handleInputChange} />
-            </div>
-             <div className="space-y-2">
-              <Label htmlFor="interests">Interests</Label>
-              <Textarea id="interests" name="interests" placeholder="e.g., Hiking, museums, food tours, photography, beaches" value={profile.interests} onChange={handleInputChange} />
-            </div>
-            <Button onClick={handleSavePreferences} disabled={isSaving}>
-                 {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                Save Preferences
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+    <>
+      <h1 className="text-3xl font-bold tracking-tight font-headline mb-6">Your Profile Settings</h1>
+      <div className="grid gap-6 md:grid-cols-3">
+        {/* Left Column for stats and rewards */}
+        <div className="md:col-span-1 space-y-6">
+           <Card>
+            <CardContent className="p-6 text-center">
+              <Avatar className="h-24 w-24 mx-auto mb-4">
+                  <AvatarImage src={profile.photoURL || "https://picsum.photos/id/237/80/80"} data-ai-hint="user avatar" />
+                  <AvatarFallback>{profile.displayName?.[0] || profile.email?.[0]}</AvatarFallback>
+              </Avatar>
+              <h2 className="text-2xl font-bold font-headline">{profile.displayName}</h2>
+              <p className="text-sm text-muted-foreground">{profile.email}</p>
+              <Button variant="outline" size="sm" className="mt-4"><Camera className="mr-2 h-4 w-4" /> Change Photo</Button>
+            </CardContent>
+            <CardContent className="p-6 border-t">
+              <div className="flex justify-around text-center">
+                  <div>
+                      <p className="font-bold text-lg">{profile.followers}</p>
+                      <p className="text-sm text-muted-foreground">Followers</p>
+                  </div>
+                  <div>
+                      <p className="font-bold text-lg">{profile.following}</p>
+                      <p className="text-sm text-muted-foreground">Following</p>
+                  </div>
+                  <div>
+                      <p className="font-bold text-lg">{profile.trips}</p>
+                      <p className="text-sm text-muted-foreground">Trips</p>
+                  </div>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="font-headline">Rewards & Badges</CardTitle>
+              <CardDescription>Trophies from your adventures.</CardDescription>
+            </CardHeader>
+            <CardContent className="grid grid-cols-3 gap-4">
+              {rewards.map((reward, index) => {
+                  const Icon = reward.icon;
+                  return (
+                      <div key={index} className="flex flex-col items-center text-center gap-2 p-2 rounded-lg bg-muted/50">
+                          <Icon className={`h-10 w-10 ${reward.color}`} />
+                          <p className="text-xs font-medium">{reward.name}</p>
+                      </div>
+                  )
+              })}
+            </CardContent>
+          </Card>
+        </div>
 
-      <div className="md:col-span-1 space-y-6">
-        <h2 className="text-2xl font-bold tracking-tight font-headline">Rewards & Badges</h2>
-        <Card>
-          <CardHeader>
-            <CardTitle>Your Collection</CardTitle>
-            <CardDescription>Trophies from your adventures across the globe.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid grid-cols-3 gap-4">
-            {rewards.map((reward, index) => {
-                const Icon = reward.icon;
-                return (
-                    <div key={index} className="flex flex-col items-center text-center gap-2 p-2 rounded-lg bg-muted/50">
-                        <Icon className={`h-10 w-10 ${reward.color}`} />
-                        <p className="text-xs font-medium">{reward.name}</p>
-                    </div>
-                )
-            })}
-          </CardContent>
-        </Card>
+        {/* Right column for forms */}
+        <div className="md:col-span-2 space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Personal Information</CardTitle>
+              <CardDescription>Update your personal details here.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                      <Label htmlFor="displayName">Full Name</Label>
+                      <Input id="displayName" name="displayName" value={profile.displayName} onChange={handleInputChange} />
+                  </div>
+                  <div className="space-y-2">
+                      <Label htmlFor="email">Email</Label>
+                      <Input id="email" name="email" type="email" value={profile.email} readOnly/>
+                  </div>
+              </div>
+               <Button onClick={handleUpdateProfile} disabled={isSaving}>
+                  {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Update Profile
+              </Button>
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardHeader>
+              <CardTitle>Travel Preferences</CardTitle>
+              <CardDescription>Help our AI tailor the perfect trips for you.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="travelStyle">Travel Style</Label>
+                <Input id="travelStyle" name="travelStyle" placeholder="e.g., Backpacking, Luxury, Family, Adventure" value={profile.travelStyle} onChange={handleInputChange} />
+              </div>
+               <div className="space-y-2">
+                <Label htmlFor="interests">Interests</Label>
+                <Textarea id="interests" name="interests" placeholder="e.g., Hiking, museums, food tours, photography, beaches" value={profile.interests} onChange={handleInputChange} />
+              </div>
+              <Button onClick={handleSavePreferences} disabled={isSaving}>
+                   {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Save Preferences
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
       </div>
-    </div>
+    </>
   )
 }
