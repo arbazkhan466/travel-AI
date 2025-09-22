@@ -77,11 +77,11 @@ export default function BookingsPage() {
 
     const getBookingPrice = (item: BookingItem | null): string => {
         if (!item) return 'N/A';
-        if ('price' in item) return item.price;
-        if ('pricePerDay' in item) return item.pricePerDay;
-        if ('pricePerHour' in item) return item.pricePerHour;
-        if ('fare' in item) return item.fare;
-        if ('priceRange' in item) return item.priceRange; // For restaurants, could be '$$'
+        if ('price' in item && item.price) return item.price;
+        if ('pricePerDay' in item && item.pricePerDay) return item.pricePerDay;
+        if ('pricePerHour' in item && item.pricePerHour) return item.pricePerHour;
+        if ('fare' in item && item.fare) return item.fare;
+        if ('priceRange' in item && item.priceRange) return item.priceRange; // For restaurants, could be '$$'
         return 'N/A';
     }
 
@@ -619,7 +619,7 @@ export default function BookingsPage() {
                     <div className="w-48 h-48 bg-white my-4 flex items-center justify-center rounded-md">
                         {/* Placeholder for QR Code */}
                         <Image 
-                          src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=roam-ai@mock&pn=RoamAI&am=${getBookingPriceAsNumber(selectedBooking)}`}
+                          src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=upi://pay?pa=roam-ai@mock&pn=RoamAI&am=${getBookingPriceAsNumber(selectedBooking)}&cu=${currency}`}
                           width={150} 
                           height={150} 
                           alt="UPI QR Code"
