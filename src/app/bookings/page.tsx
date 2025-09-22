@@ -165,6 +165,10 @@ export default function BookingsPage() {
     }
     
     const handleBookNow = (item: BookingItem) => {
+        if (!user) {
+            toast({ variant: 'destructive', title: 'Login Required', description: 'Please log in to make a booking.' });
+            return;
+        }
         setSelectedBooking(item);
         setIsPaymentDialogOpen(true);
     }
@@ -434,14 +438,14 @@ export default function BookingsPage() {
         
         {results.length > 0 && !isLoading && (
             <div className="mt-8">
-                {activeTab !== 'restaurant' && (
+                {activeTab !== 'restaurant' && activeTab !== 'metro' && (
                     <Card className="mb-6 bg-white/5 border-white/10 backdrop-blur-sm">
                         <CardHeader>
                             <CardTitle>Filter by Price</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <div className="flex gap-4 items-center">
-                                <span className="text-sm font-medium">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency }).format(priceRange[0])}</span>
+                                <span className="text-sm font-medium">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency, minimumFractionDigits: 0 }).format(priceRange[0])}</span>
                                 <Slider
                                     value={priceRange}
                                     onValueChange={setPriceRange}
@@ -449,7 +453,7 @@ export default function BookingsPage() {
                                     step={100}
                                     className="w-[80%]"
                                 />
-                                <span className="text-sm font-medium">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency }).format(priceRange[1])}</span>
+                                <span className="text-sm font-medium">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency, minimumFractionDigits: 0 }).format(priceRange[1])}</span>
                             </div>
                         </CardContent>
                     </Card>
@@ -649,3 +653,4 @@ export default function BookingsPage() {
   );
 }
 
+    

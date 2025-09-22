@@ -48,7 +48,7 @@ const TrainResultSchema = z.object({
     departureStation: z.string().describe("The departure station."),
     arrivalStation: z.string().describe("The arrival station."),
     departureTime: z.string().describe("The departure time."),
-    arrivalTime: z-string().describe("The arrival time."),
+    arrivalTime: z.string().describe("The arrival time."),
     price: z.string().describe("The price of the ticket."),
     duration: z.string().describe("The total journey duration."),
 });
@@ -133,6 +133,60 @@ const findBookings = ai.defineTool(
                     { name: 'The Taj Mahal Palace', price: `${currencySymbol}18,000/night`, rating: 4.9, amenities: ['Pool', 'Spa', 'Free WiFi'], imageUrl: 'https://picsum.photos/seed/taj-mahal-palace/400/300', aiHint: 'luxury hotel exterior' },
                     { name: 'Trident, Nariman Point', price: `${currencySymbol}15,500/night`, rating: 4.8, amenities: ['Ocean View', 'Gym', 'Restaurant'], imageUrl: 'https://picsum.photos/seed/trident-mumbai/400/300', aiHint: 'modern hotel sea' },
                     { name: 'The Oberoi, Mumbai', price: `${currencySymbol}17,000/night`, rating: 4.8, amenities: ['24-hour service', 'Bar', 'Pool'], imageUrl: 'https://picsum.photos/seed/oberoi-mumbai/400/300', aiHint: 'hotel lobby interior' },
+                ]
+            };
+        }
+        if (input.bookingType === 'car') {
+            return {
+                results: [
+                    { name: 'Maruti Suzuki Swift', company: 'Hertz', pricePerDay: `${currencySymbol}2,500/day`, rating: 4.5, imageUrl: 'https://picsum.photos/seed/swift-car/400/300', aiHint: 'hatchback car' },
+                    { name: 'Hyundai Creta', company: 'Avis', pricePerDay: `${currencySymbol}3,500/day`, rating: 4.7, imageUrl: 'https://picsum.photos/seed/creta-car/400/300', aiHint: 'suv car' },
+                    { name: 'Toyota Innova Crysta', company: 'Zoomcar', pricePerDay: `${currencySymbol}4,800/day`, rating: 4.8, imageUrl: 'https://picsum.photos/seed/innova-car/400/300', aiHint: 'mpv car' },
+                ]
+            };
+        }
+        if (input.bookingType === 'train') {
+            return {
+                results: [
+                    { trainName: 'Shatabdi Express', trainNumber: '12001', departureStation: 'NDLS', arrivalStation: 'BPL', departureTime: '06:00', arrivalTime: '14:25', duration: '8h 25m', price: `${currencySymbol}1,500` },
+                    { trainName: 'Rajdhani Express', trainNumber: '12951', departureStation: 'BCT', arrivalStation: 'NDLS', departureTime: '17:00', arrivalTime: '08:32', duration: '15h 32m', price: `${currencySymbol}2,800` },
+                    { trainName: 'Duronto Express', trainNumber: '12259', departureStation: 'SDAH', arrivalStation: 'NDLS', departureTime: '18:30', arrivalTime: '11:25', duration: '16h 55m', price: `${currencySymbol}3,200` },
+                ]
+            };
+        }
+        if (input.bookingType === 'bus') {
+            return {
+                results: [
+                    { operator: 'RedBus', busType: 'AC Sleeper', departure: 'Bangalore at 21:00', arrival: 'Goa at 07:30', duration: '10h 30m', price: `${currencySymbol}1,200`, rating: 4.5 },
+                    { operator: 'VRL Travels', busType: 'Volvo AC', departure: 'Mumbai at 20:30', arrival: 'Pune at 06:00', duration: '5h 30m', price: `${currencySymbol}800`, rating: 4.2 },
+                    { operator: 'Neeta Tours', busType: 'Non-AC Seater', departure: 'Delhi at 22:00', arrival: 'Jaipur at 04:30', duration: '6h 30m', price: `${currencySymbol}550`, rating: 3.9 },
+                ]
+            };
+        }
+        if (input.bookingType === 'metro') {
+            return {
+                results: [
+                    { line: 'Blue Line', fromStation: 'Rajiv Chowk', toStation: 'Noida City Centre', fare: `${currencySymbol}50`, duration: '45m' },
+                    { line: 'Yellow Line', fromStation: 'Huda City Centre', toStation: 'Samaypur Badli', fare: `${currencySymbol}60`, duration: '1h 20m' },
+                    { line: 'Pink Line', fromStation: 'Majlis Park', toStation: 'Shiv Vihar', fare: `${currencySymbol}60`, duration: '1h 30m' },
+                ]
+            };
+        }
+        if (input.bookingType === 'bike') {
+            return {
+                results: [
+                    { name: 'Honda Activa', company: 'Royal Brothers', pricePerHour: `${currencySymbol}50/hr`, location: 'Goa', imageUrl: 'https://picsum.photos/seed/activa-scooter/400/300', aiHint: 'white scooter' },
+                    { name: 'Royal Enfield Classic 350', company: 'Wheelstreet', pricePerHour: `${currencySymbol}120/hr`, location: 'Manali', imageUrl: 'https://picsum.photos/seed/enfield-bike/400/300', aiHint: 'motorcycle classic' },
+                    { name: 'Bajaj Pulsar 150', company: 'ONN Bikes', pricePerHour: `${currencySymbol}70/hr`, location: 'Pune', imageUrl: 'https://picsum.photos/seed/pulsar-bike/400/300', aiHint: 'motorcycle sport' },
+                ]
+            };
+        }
+         if (input.bookingType === 'restaurant') {
+            return {
+                results: [
+                    { name: 'Bukhara', cuisine: 'North Indian', priceRange: '$$$$', rating: 4.8, imageUrl: 'https://picsum.photos/seed/bukhara-restaurant/400/300', aiHint: 'indian restaurant interior' },
+                    { name: 'Indian Accent', cuisine: 'Modern Indian', priceRange: '$$$$$', rating: 4.9, imageUrl: 'https://picsum.photos/seed/indian-accent/400/300', aiHint: 'modern restaurant food' },
+                    { name: 'Saravana Bhavan', cuisine: 'South Indian', priceRange: '$$', rating: 4.5, imageUrl: 'https://picsum.photos/seed/saravana-bhavan/400/300', aiHint: 'restaurant dosa' },
                 ]
             };
         }
