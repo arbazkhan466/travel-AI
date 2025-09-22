@@ -27,9 +27,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Input } from '@/components/ui/input';
-import { Loader2, Search, UserPlus, UserCheck, UserX, Send, MapPin } from 'lucide-react';
+import { Loader2, UserCheck, UserX, MapPin } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 interface UserProfile {

@@ -37,6 +37,7 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
     { href: '/bookings', label: 'Bookings', icon: Ticket },
     { href: '/explore', label: 'Explore', icon: Compass },
     { href: '/challenges', label: 'Challenges', icon: Star },
+    { href: '/friends', label: 'Friends', icon: Users },
     { href: '/profile', label: 'Profile', icon: User },
   ];
 
