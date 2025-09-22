@@ -98,12 +98,13 @@ export default function BookingsPage() {
     const filteredResults = useMemo(() => {
         return results.filter(item => {
             const price = getBookingPriceAsNumber(item);
+            // For items with a real price, filter by range
             if (price > 0) {
                  return price >= priceRange[0] && price <= priceRange[1];
             }
-
-            if ('priceRange' in item) { // For restaurants
-                return true; // No price filtering for restaurants for now
+            // For items without a clear price (like restaurants with '$$$'), always show them.
+            if ('priceRange' in item) { 
+                return true;
             }
             
             return true;
@@ -114,7 +115,7 @@ export default function BookingsPage() {
         if (results.length > 0) {
             const prices = results.map(item => getBookingPriceAsNumber(item)).filter(p => p > 0);
 
-            const max = prices.length > 0 ? Math.max(...prices) : 0;
+            const max = prices.length > 0 ? Math.ceil(Math.max(...prices) / 100) * 100 : 0;
             if(max > 0) {
                 setMaxPrice(max);
                 setPriceRange([0, max]);
@@ -436,22 +437,23 @@ export default function BookingsPage() {
         
         {results.length > 0 && !isLoading && (
             <div className="mt-8">
-                {activeTab !== 'restaurant' && activeTab !== 'metro' && (
+                 {/* Price Filter */}
+                {(activeTab === 'flight' || activeTab === 'hotel' || activeTab === 'car' || activeTab === 'train' || activeTab === 'bus' || activeTab === 'bike' ) && (
                     <Card className="mb-6 bg-white/5 border-white/10 backdrop-blur-sm">
                         <CardHeader>
                             <CardTitle>Filter by Price</CardTitle>
                         </CardHeader>
                         <CardContent>
                             <div className="flex gap-4 items-center">
-                                <span className="text-sm font-medium">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency, minimumFractionDigits: 0 }).format(priceRange[0])}</span>
+                                <span className="text-sm font-medium w-24 text-right">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency, minimumFractionDigits: 0 }).format(priceRange[0])}</span>
                                 <Slider
                                     value={priceRange}
                                     onValueChange={setPriceRange}
                                     max={maxPrice}
                                     step={100}
-                                    className="w-[80%]"
+                                    className="w-full"
                                 />
-                                <span className="text-sm font-medium">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency, minimumFractionDigits: 0 }).format(priceRange[1])}</span>
+                                <span className="text-sm font-medium w-24">{new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency, minimumFractionDigits: 0 }).format(priceRange[1])}</span>
                             </div>
                         </CardContent>
                     </Card>
@@ -657,4 +659,3 @@ export default function BookingsPage() {
     </>
   );
 }
-
