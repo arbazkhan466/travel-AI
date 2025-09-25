@@ -18,11 +18,15 @@ import { Textarea } from '@/components/ui/textarea';
 import { generatePersonalizedItinerary } from '@/ai/flows/generate-personalized-itinerary';
 import { generateInteractiveTravelPlan } from '@/ai/flows/generate-interactive-travel-plan';
 import { planTripWithVoiceCommands } from '@/ai/flows/plan-trip-with-voice-commands';
+import { generateDetailedTripPlan } from '@/ai/flows/generate-detailed-trip-plan';
 import { Bot, Loader2, Mic, Save } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { doc, updateDoc, arrayUnion, setDoc, getDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
+import { DatePicker } from '@/components/ui/date-picker';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function PlanPage() {
   const { user } = useAuth();
@@ -31,10 +35,12 @@ export default function PlanPage() {
   const [itineraryResult, setItineraryResult] = useState('');
   const [interactivePlanResult, setInteractivePlanResult] = useState('');
   const [voiceCommandResult, setVoiceCommandResult] = useState('');
+  const [detailedPlanResult, setDetailedPlanResult] = useState('');
   
   const [isLoadingItinerary, setIsLoadingItinerary] = useState(false);
   const [isLoadingInteractive, setIsLoadingInteractive] = useState(false);
   const [isLoadingVoice, setIsLoadingVoice] = useState(false);
+  const [isLoadingDetailed, setIsLoadingDetailed] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   
   const [currentPlan, setCurrentPlan] = useState<any>(null);
@@ -88,6 +94,34 @@ export default function PlanPage() {
     setCurrentPlan({ type: 'plan', details: { ...input, itinerary: result.itinerary }, name: `Voice-command trip` });
     setIsLoadingVoice(false);
   }
+
+  async function handleDetailedPlanSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setIsLoadingDetailed(true);
+    setDetailedPlanResult('');
+    setCurrentPlan(null);
+
+    const formData = new FormData(event.currentTarget);
+    const input = {
+      fromLocation: formData.get('fromLocation') as string,
+      destinations: formData.get('destinations') as string,
+      startDate: formData.get('startDate') as string,
+      endDate: formData.get('endDate') as string,
+      budget: formData.get('budget') as string,
+      travelType: formData.get('travelType') as 'public transport' | 'personal vehicle',
+      numberOfMembers: Number(formData.get('numberOfMembers')),
+      transport: formData.get('transport') as string,
+      vegetarian: formData.get('vegetarian') as 'Yes' | 'No',
+      emergencyContact: formData.get('emergencyContact') as string,
+      hobbies: formData.get('hobbies') as string,
+    };
+
+    const result = await generateDetailedTripPlan(input);
+    setDetailedPlanResult(result.plan);
+    setCurrentPlan({ type: 'plan', details: { ...input, plan: result.plan }, name: `Detailed plan for ${input.destinations.split(',')[0]}` });
+    setIsLoadingDetailed(false);
+  }
+
 
   async function handleSavePlan() {
     if (!currentPlan || !user) {
@@ -158,9 +192,10 @@ export default function PlanPage() {
       <p className="text-muted-foreground">Use our AI tools to craft the perfect trip.</p>
       
       <Tabs defaultValue="itinerary" className="w-full mt-4" onValueChange={() => setCurrentPlan(null)}>
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="itinerary">Personalized Itinerary</TabsTrigger>
           <TabsTrigger value="interactive">Interactive Plan</TabsTrigger>
+          <TabsTrigger value="detailed">Detailed Planner</TabsTrigger>
           <TabsTrigger value="voice">Voice Command</TabsTrigger>
         </TabsList>
 
@@ -234,6 +269,97 @@ export default function PlanPage() {
             </form>
           </Card>
           <ResultDisplay isLoading={isLoadingInteractive} result={interactivePlanResult} />
+        </TabsContent>
+
+        <TabsContent value="detailed">
+           <Card>
+            <CardHeader>
+              <CardTitle>AI Detailed Trip Planner</CardTitle>
+              <CardDescription>Provide as much detail as possible for a hyper-personalized plan.</CardDescription>
+            </CardHeader>
+            <form onSubmit={handleDetailedPlanSubmit}>
+              <CardContent className="space-y-4">
+                <div className="grid md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="fromLocation">From Location</Label>
+                        <Input id="fromLocation" name="fromLocation" placeholder="e.g., Mumbai, India" required />
+                    </div>
+                     <div className="space-y-2">
+                        <Label htmlFor="destinations">Destinations (comma-separated)</Label>
+                        <Input id="destinations" name="destinations" placeholder="e.g., Paris, Rome, Amsterdam" required />
+                    </div>
+                </div>
+                 <div className="grid md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <Label>Start Date</Label>
+                        <DatePicker name="startDate" />
+                    </div>
+                     <div className="space-y-2">
+                        <Label>End Date</Label>
+                        <DatePicker name="endDate" />
+                    </div>
+                </div>
+                 <div className="grid md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="budget">Budget</Label>
+                        <Input id="budget" name="budget" placeholder="e.g., $2000 USD, Luxury" required />
+                    </div>
+                    <div className="space-y-2">
+                        <Label>Travel Type</Label>
+                        <RadioGroup name="travelType" defaultValue="public transport" className="flex items-center pt-2 gap-4">
+                            <div className="flex items-center space-x-2">
+                                <RadioGroupItem value="public transport" id="public" />
+                                <Label htmlFor="public">Public Transport</Label>
+                            </div>
+                             <div className="flex items-center space-x-2">
+                                <RadioGroupItem value="personal vehicle" id="personal" />
+                                <Label htmlFor="personal">Personal Vehicle</Label>
+                            </div>
+                        </RadioGroup>
+                    </div>
+                </div>
+                 <div className="grid md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <Label htmlFor="numberOfMembers">Number of Members</Label>
+                        <Input id="numberOfMembers" name="numberOfMembers" type="number" placeholder="e.g., 2" required />
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="transport">Transport Preferences</Label>
+                        <Input id="transport" name="transport" placeholder="e.g., Prefer trains, window seats" />
+                    </div>
+                </div>
+                 <div className="grid md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                        <Label>Vegetarian?</Label>
+                         <Select name="vegetarian" defaultValue="No">
+                            <SelectTrigger>
+                                <SelectValue placeholder="Select an option" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="Yes">Yes</SelectItem>
+                                <SelectItem value="No">No</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="space-y-2">
+                        <Label htmlFor="emergencyContact">Emergency Contact</Label>
+                        <Input id="emergencyContact" name="emergencyContact" type="tel" placeholder="e.g., +1 123-456-7890" />
+                    </div>
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="hobbies">Hobbies (comma-separated)</Label>
+                    <Textarea id="hobbies" name="hobbies" placeholder="e.g., Photography, hiking, trying local food" />
+                </div>
+              </CardContent>
+              <CardFooter>
+                <Button type="submit" disabled={isLoadingDetailed}>
+                  {isLoadingDetailed && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Generate Detailed Plan
+                </Button>
+              </CardFooter>
+            </form>
+          </Card>
+          <ResultDisplay isLoading={isLoadingDetailed} result={detailedPlanResult} />
         </TabsContent>
         
         <TabsContent value="voice">
