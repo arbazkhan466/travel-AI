@@ -368,7 +368,7 @@ export default function ExplorePage() {
     <>
       <div className="text-white min-h-full explore-bg relative">
         <Tabs defaultValue="global" className="w-full">
-          <TabsList className="grid w-full grid-cols-4 bg-transparent border-b border-white/10 rounded-none mb-4">
+          <TabsList className="grid w-full grid-cols-2 md:grid-cols-4 bg-transparent border-b border-white/10 rounded-none mb-4">
             <TabsTrigger value="global" className="text-white/70 data-[state=active]:text-white data-[state=active]:bg-white/10">Global Feed</TabsTrigger>
             <TabsTrigger value="nearby" className="text-white/70 data-[state=active]:text-white data-[state=active]:bg-white/10">Nearby</TabsTrigger>
             <TabsTrigger value="challenges" className="text-white/70 data-[state=active]:text-white data-[state=active]:bg-white/10">Challenges</TabsTrigger>
@@ -550,7 +550,7 @@ export default function ExplorePage() {
           </TabsContent>
           
           <TabsContent value="nearby">
-              <div className="max-w-2xl mx-auto">
+              <div className="max-w-2xl mx-auto px-4">
                   <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
                       <CardHeader>
                           <CardTitle className="flex items-center gap-2"><Users /> Nearby Travelers</CardTitle>
@@ -575,7 +575,7 @@ export default function ExplorePage() {
           </TabsContent>
 
           <TabsContent value="challenges">
-              <div className="max-w-4xl mx-auto">
+              <div className="max-w-4xl mx-auto px-4">
                   <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
                       <CardHeader>
                           <CardTitle className="flex items-center gap-2"><Award /> Challenges</CardTitle>
@@ -597,7 +597,7 @@ export default function ExplorePage() {
           </TabsContent>
 
           <TabsContent value="trending">
-              <div className="max-w-2xl mx-auto">
+              <div className="max-w-2xl mx-auto px-4">
                   <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
                       <CardHeader>
                           <CardTitle className="flex items-center gap-2"><Globe /> AI Suggested Trips</CardTitle>
