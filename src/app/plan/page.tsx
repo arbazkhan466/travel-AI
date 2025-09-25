@@ -191,85 +191,13 @@ export default function PlanPage() {
       <h1 className="text-3xl font-bold tracking-tight font-headline">Plan Your Next Adventure</h1>
       <p className="text-muted-foreground">Use our AI tools to craft the perfect trip.</p>
       
-      <Tabs defaultValue="itinerary" className="w-full mt-4" onValueChange={() => setCurrentPlan(null)}>
+      <Tabs defaultValue="detailed" className="w-full mt-4" onValueChange={() => setCurrentPlan(null)}>
         <TabsList className="grid w-full grid-cols-4">
+          <TabsTrigger value="detailed">Detailed Planner</TabsTrigger>
           <TabsTrigger value="itinerary">Personalized Itinerary</TabsTrigger>
           <TabsTrigger value="interactive">Interactive Plan</TabsTrigger>
-          <TabsTrigger value="detailed">Detailed Planner</TabsTrigger>
           <TabsTrigger value="voice">Voice Command</TabsTrigger>
         </TabsList>
-
-        <TabsContent value="itinerary">
-          <Card>
-            <CardHeader>
-              <CardTitle>AI Itinerary Generator</CardTitle>
-              <CardDescription>Tell us your travel style, and we'll create a custom itinerary just for you.</CardDescription>
-            </CardHeader>
-            <form onSubmit={handleItinerarySubmit}>
-              <CardContent className="space-y-4">
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="destination">Destination</Label>
-                    <Input id="destination" name="destination" placeholder="e.g., Paris, France" required />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="duration">Duration (days)</Label>
-                    <Input id="duration" name="duration" type="number" placeholder="e.g., 7" required />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="preferences">Preferences & Interests</Label>
-                  <Textarea id="preferences" name="preferences" placeholder="e.g., Interested in history, museums, casual dining, and photography. Budget-conscious." required />
-                </div>
-              </CardContent>
-              <CardFooter>
-                <Button type="submit" disabled={isLoadingItinerary}>
-                  {isLoadingItinerary && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Generate Itinerary
-                </Button>
-              </CardFooter>
-            </form>
-          </Card>
-          <ResultDisplay isLoading={isLoadingItinerary} result={itineraryResult} />
-        </TabsContent>
-        
-        <TabsContent value="interactive">
-           <Card>
-            <CardHeader>
-              <CardTitle>AI Interactive Plan</CardTitle>
-              <CardDescription>Get a rich, day-by-day plan with maps, weather suggestions, and hidden gems.</CardDescription>
-            </CardHeader>
-            <form onSubmit={handleInteractivePlanSubmit}>
-              <CardContent className="space-y-4">
-                <div className="grid md:grid-cols-3 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="destination-interactive">Destination</Label>
-                    <Input id="destination-interactive" name="destination-interactive" placeholder="e.g., Iceland" required />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="duration-interactive">Duration (days)</Label>
-                    <Input id="duration-interactive" name="duration-interactive" type="number" placeholder="e.g., 10" required />
-                  </div>
-                   <div className="space-y-2">
-                    <Label htmlFor="budget-interactive">Budget</Label>
-                    <Input id="budget-interactive" name="budget-interactive" placeholder="e.g., Moderate" required />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="interests-interactive">Interests</Label>
-                  <Textarea id="interests-interactive" name="interests-interactive" placeholder="e.g., hiking, northern lights, hot springs, photography" required />
-                </div>
-              </CardContent>
-              <CardFooter>
-                <Button type="submit" disabled={isLoadingInteractive}>
-                  {isLoadingInteractive && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                  Generate Interactive Plan
-                </Button>
-              </CardFooter>
-            </form>
-          </Card>
-          <ResultDisplay isLoading={isLoadingInteractive} result={interactivePlanResult} />
-        </TabsContent>
 
         <TabsContent value="detailed">
            <Card>
@@ -360,6 +288,78 @@ export default function PlanPage() {
             </form>
           </Card>
           <ResultDisplay isLoading={isLoadingDetailed} result={detailedPlanResult} />
+        </TabsContent>
+        
+        <TabsContent value="itinerary">
+          <Card>
+            <CardHeader>
+              <CardTitle>AI Itinerary Generator</CardTitle>
+              <CardDescription>Tell us your travel style, and we'll create a custom itinerary just for you.</CardDescription>
+            </CardHeader>
+            <form onSubmit={handleItinerarySubmit}>
+              <CardContent className="space-y-4">
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="destination">Destination</Label>
+                    <Input id="destination" name="destination" placeholder="e.g., Paris, France" required />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="duration">Duration (days)</Label>
+                    <Input id="duration" name="duration" type="number" placeholder="e.g., 7" required />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="preferences">Preferences & Interests</Label>
+                  <Textarea id="preferences" name="preferences" placeholder="e.g., Interested in history, museums, casual dining, and photography. Budget-conscious." required />
+                </div>
+              </CardContent>
+              <CardFooter>
+                <Button type="submit" disabled={isLoadingItinerary}>
+                  {isLoadingItinerary && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Generate Itinerary
+                </Button>
+              </CardFooter>
+            </form>
+          </Card>
+          <ResultDisplay isLoading={isLoadingItinerary} result={itineraryResult} />
+        </TabsContent>
+        
+        <TabsContent value="interactive">
+           <Card>
+            <CardHeader>
+              <CardTitle>AI Interactive Plan</CardTitle>
+              <CardDescription>Get a rich, day-by-day plan with maps, weather suggestions, and hidden gems.</CardDescription>
+            </CardHeader>
+            <form onSubmit={handleInteractivePlanSubmit}>
+              <CardContent className="space-y-4">
+                <div className="grid md:grid-cols-3 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="destination-interactive">Destination</Label>
+                    <Input id="destination-interactive" name="destination-interactive" placeholder="e.g., Iceland" required />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="duration-interactive">Duration (days)</Label>
+                    <Input id="duration-interactive" name="duration-interactive" type="number" placeholder="e.g., 10" required />
+                  </div>
+                   <div className="space-y-2">
+                    <Label htmlFor="budget-interactive">Budget</Label>
+                    <Input id="budget-interactive" name="budget-interactive" placeholder="e.g., Moderate" required />
+                  </div>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="interests-interactive">Interests</Label>
+                  <Textarea id="interests-interactive" name="interests-interactive" placeholder="e.g., hiking, northern lights, hot springs, photography" required />
+                </div>
+              </CardContent>
+              <CardFooter>
+                <Button type="submit" disabled={isLoadingInteractive}>
+                  {isLoadingInteractive && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Generate Interactive Plan
+                </Button>
+              </CardFooter>
+            </form>
+          </Card>
+          <ResultDisplay isLoading={isLoadingInteractive} result={interactivePlanResult} />
         </TabsContent>
         
         <TabsContent value="voice">
