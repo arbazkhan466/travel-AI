@@ -87,6 +87,15 @@ export default function ProfilePage() {
                     }
                 } catch (error) {
                     console.error("Error fetching user profile:", error);
+                     // If offline and data is not in cache, fallback to auth data
+                    if (user) {
+                        setProfile(prev => ({
+                            ...prev,
+                            displayName: user.displayName || '',
+                            email: user.email || '',
+                            photoURL: user.photoURL || '',
+                        }));
+                    }
                 } finally {
                     setIsLoading(false);
                 }
@@ -113,7 +122,7 @@ export default function ProfilePage() {
                 email: profile.email 
             }, { merge: true });
 
-            if (user.displayName !== profile.displayName) {
+            if (user.displayName !== profile.displayName && profile.displayName) {
                 await updateProfile(user, { displayName: profile.displayName });
             }
 
@@ -229,7 +238,7 @@ export default function ProfilePage() {
               <div className="grid md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                       <Label htmlFor="displayName">Full Name</Label>
-                      <Input id="displayName" name="displayName" value={profile.displayName} onChange={handleInputChange} />
+                      <Input id="displayName" name="displayName" value={profile.displayName || ''} onChange={handleInputChange} />
                   </div>
                   <div className="space-y-2">
                       <Label htmlFor="email">Email</Label>
