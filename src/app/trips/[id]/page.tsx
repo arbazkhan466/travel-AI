@@ -47,7 +47,7 @@ interface Booking {
 const getTripTitle = (booking: Booking | null) => {
     if (!booking) return 'Loading trip...';
     if (booking.type === 'plan') {
-        return booking.name || `Plan for ${booking.details.destination}`;
+        return booking.name || `Plan for ${booking.details.destination || 'your trip'}`;
     }
     switch (booking.type) {
         case 'flight':
@@ -83,7 +83,7 @@ const getTripAiHint = (booking: Booking | null) => {
 
 const getTripLocation = (booking: Booking | null) => {
     if (!booking) return '';
-    if (booking.type === 'plan') return booking.details.destination;
+    if (booking.type === 'plan') return booking.details.destination || booking.details.destinations || 'various';
     if (booking.details.location) return booking.details.location;
     if (booking.details.destination) return booking.details.destination;
     if (booking.details.to) return booking.details.to;
@@ -120,10 +120,15 @@ export default function TripDetailPage() {
                     setIsLoading(false);
                 }
             } else if (!user) {
-                setIsLoading(false);
+                // If user is not logged in, stop loading.
+                 setIsLoading(false);
             }
         }
-        fetchTripDetails();
+        
+        // Wait for user to be available before fetching
+        if(user !== undefined) {
+             fetchTripDetails();
+        }
     }, [user, id]);
 
   if (isLoading) {

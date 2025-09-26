@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { useEffect, useState } from 'react';
@@ -58,7 +57,10 @@ export default function FriendsPage() {
   
   // Fetch friend requests
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setIsLoadingRequests(false);
+      return;
+    }
     setIsLoadingRequests(true);
     const requestsRef = collection(db, `users/${user.uid}/friendRequests`);
     const q = query(requestsRef, where('status', '==', 'pending'));
@@ -69,36 +71,51 @@ export default function FriendsPage() {
       });
       setFriendRequests(requestsData);
       setIsLoadingRequests(false);
+    }, (error) => {
+      console.error("Error fetching friend requests: ", error);
+      setIsLoadingRequests(false);
     });
     return () => unsubscribe();
   }, [user]);
 
   // Fetch current friends
   useEffect(() => {
-    if (!user) return;
+    if (!user) {
+      setIsLoadingFriends(false);
+      return;
+    }
     setIsLoadingFriends(true);
     const friendsRef = collection(db, `users/${user.uid}/friends`);
     const unsubscribe = onSnapshot(friendsRef, async (snapshot) => {
-      const friendsData: UserProfile[] = [];
-      for (const docSnap of snapshot.docs) {
-        const friendId = docSnap.id;
-        const userDocRef = doc(db, 'users', friendId);
-        const userDoc = await getDoc(userDocRef);
-        if (userDoc.exists()) {
-          const userData = userDoc.data();
-          friendsData.push({
-            uid: userDoc.id,
-            displayName: userData.displayName || 'Unnamed User',
-            email: userData.email,
-            photoURL: userData.photoURL,
-          });
+      try {
+        const friendsData: UserProfile[] = [];
+        for (const docSnap of snapshot.docs) {
+          const friendId = docSnap.id;
+          const userDocRef = doc(db, 'users', friendId);
+          const userDoc = await getDoc(userDocRef);
+          if (userDoc.exists()) {
+            const userData = userDoc.data();
+            friendsData.push({
+              uid: userDoc.id,
+              displayName: userData.displayName || 'Unnamed User',
+              email: userData.email,
+              photoURL: userData.photoURL,
+            });
+          }
         }
+        setFriends(friendsData);
+      } catch (error) {
+        console.error("Error fetching friends' profiles: ", error);
+      } finally {
+        setIsLoadingFriends(false);
       }
-      setFriends(friendsData);
+    }, (error) => {
+      console.error("Error fetching friends list: ", error);
       setIsLoadingFriends(false);
     });
     return () => unsubscribe();
   }, [user]);
+
 
   const handleAcceptRequest = async (request: FriendRequest) => {
     if (!user) return;
@@ -221,7 +238,7 @@ export default function FriendsPage() {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Friends List ({friends.length})</CardTitle>
+              <CardTitle>Friends List ({!isLoadingFriends && friends.length})</CardTitle>
               <CardDescription>Your fellow travelers.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">

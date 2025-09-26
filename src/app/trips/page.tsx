@@ -36,7 +36,7 @@ interface UserProfile {
 
 const getTripTitle = (booking: Booking) => {
     if (booking.type === 'plan') {
-        return booking.name || `Plan for ${booking.details.destination}`;
+        return booking.name || `Plan for ${booking.details.destination || booking.details.destinations || 'your trip'}`;
     }
     switch (booking.type) {
         case 'flight':
@@ -57,7 +57,12 @@ const getTripTitle = (booking: Booking) => {
 const getTripDates = (booking: Booking) => {
     // This is a simplified version. A real app would need more robust date handling.
     if (booking.type === 'plan') {
-        return `Planned for ${booking.details.duration} days`;
+        if(booking.details.startDate) {
+            try { return `${format(new Date(booking.details.startDate), 'MMM dd')} - ${format(new Date(booking.details.endDate), 'MMM dd, yyyy')}`; } catch { /* ignore invalid date */ }
+        }
+        if(booking.details.duration) {
+            return `Planned for ${booking.details.duration} days`;
+        }
     }
     if (booking.details.departDate) {
         try { return format(new Date(booking.details.departDate), 'MMM dd, yyyy'); } catch { /* ignore invalid date */ }
@@ -72,15 +77,17 @@ const getTripDates = (booking: Booking) => {
 };
 
 const getTripImage = (booking: Booking) => {
-    if (booking.type === 'plan' && booking.details.destination) {
-        return `https://picsum.photos/seed/${booking.details.destination}/600/400`;
+    if (booking.type === 'plan' && (booking.details.destination || booking.details.destinations)) {
+        const location = booking.details.destination || booking.details.destinations.split(',')[0];
+        return `https://picsum.photos/seed/${location}/600/400`;
     }
     return booking.details.imageUrl || `https://picsum.photos/seed/${booking.id}/600/400`;
 }
 
 const getTripAiHint = (booking: Booking) => {
-    if (booking.type === 'plan' && booking.details.destination) {
-        return `landscape ${booking.details.destination}`;
+    if (booking.type === 'plan' && (booking.details.destination || booking.details.destinations)) {
+        const location = booking.details.destination || booking.details.destinations.split(',')[0];
+        return `landscape ${location}`;
     }
     return booking.details.aiHint || 'travel image';
 }
@@ -92,6 +99,7 @@ export default function TripsPage() {
   
   useEffect(() => {
     if (user) {
+        setIsLoading(true);
         const userDocRef = doc(db, "users", user.uid);
         const unsubscribe = onSnapshot(userDocRef, (doc) => {
             if (doc.exists()) {
@@ -108,13 +116,14 @@ export default function TripsPage() {
         // Cleanup subscription on unmount
         return () => unsubscribe();
     } else {
+        // If there's no user, we are not loading.
         setIsLoading(false);
     }
   }, [user]);
 
   if (isLoading) {
     return (
-        <div className="flex items-center justify-center">
+        <div className="flex items-center justify-center h-full">
             <Loader2 className="h-8 w-8 animate-spin" />
         </div>
     )
@@ -138,7 +147,7 @@ export default function TripsPage() {
         </Link>
       </div>
       
-      {trips.length === 0 && !isLoading ? (
+      {trips.length === 0 ? (
         <div className="text-center py-20">
             <Ticket className="mx-auto h-16 w-16 text-muted-foreground" />
             <h2 className="mt-6 text-xl font-semibold">No Trips Booked Yet</h2>
@@ -200,4 +209,3 @@ export default function TripsPage() {
     </>
   );
 }
-

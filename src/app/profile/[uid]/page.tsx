@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -55,21 +54,27 @@ export default function PublicProfilePage() {
 
     useEffect(() => {
         if (!uid) return;
+        setIsLoading(true);
 
         async function fetchUserProfile() {
-            const userDocRef = doc(db, "users", uid);
-            const userDoc = await getDoc(userDocRef);
-            if (userDoc.exists()) {
-                const data = userDoc.data();
-                setProfile({ 
-                    ...data,
-                    uid: userDoc.id,
-                    followers: data.followers || Math.floor(Math.random() * 1000), // mock
-                    following: data.following || Math.floor(Math.random() * 500), // mock
-                    trips: (data.bookings || []).length
-                });
+            try {
+                const userDocRef = doc(db, "users", uid);
+                const userDoc = await getDoc(userDocRef);
+                if (userDoc.exists()) {
+                    const data = userDoc.data();
+                    setProfile({ 
+                        ...data,
+                        uid: userDoc.id,
+                        followers: data.followers || Math.floor(Math.random() * 1000), // mock
+                        following: data.following || Math.floor(Math.random() * 500), // mock
+                        trips: (data.bookings || []).length
+                    });
+                }
+            } catch (error) {
+                console.error("Error fetching user profile:", error);
+            } finally {
+                setIsLoading(false);
             }
-            setIsLoading(false);
         }
         fetchUserProfile();
 
@@ -84,7 +89,7 @@ export default function PublicProfilePage() {
     }, [uid, currentUser]);
     
     const handleFollowRequest = async () => {
-        if (!currentUser || !profile) return;
+        if (!currentUser || !profile || !profile.uid) return;
         try {
           const requestRef = doc(db, `users/${profile.uid}/friendRequests`, currentUser.uid);
           await setDoc(requestRef, {
@@ -104,7 +109,7 @@ export default function PublicProfilePage() {
 
     if (isLoading) {
         return (
-             <div className="flex items-center justify-center">
+             <div className="flex items-center justify-center h-full">
                 <Loader2 className="h-8 w-8 animate-spin" />
             </div>
         )

@@ -208,11 +208,13 @@ export default function ExplorePage() {
             setFilteredUsers([]);
             return;
         }
+        setIsLoadingUsers(true);
         const results = allUsers.filter(u => 
             u.displayName.toLowerCase().includes(term.toLowerCase()) ||
             u.email.toLowerCase().includes(term.toLowerCase())
         );
         setFilteredUsers(results);
+        setIsLoadingUsers(false);
     };
 
     const handleSendRequest = async (targetUser: UserProfile) => {
@@ -254,7 +256,11 @@ export default function ExplorePage() {
         setIsGeneratingCaption(true);
         try {
             const result = await generatePostCaption({ photoDataUri: capturedImage });
-            setCaption(result.caption);
+            if (result.caption) {
+                setCaption(result.caption);
+            } else {
+                toast({ variant: 'destructive', title: 'Error', description: 'Could not generate a caption.' });
+            }
         } catch (error) {
             console.error("Error generating caption:", error);
             toast({ variant: 'destructive', title: 'Error', description: 'Could not generate a caption.' });
@@ -393,12 +399,14 @@ export default function ExplorePage() {
                                          </Avatar>
                                          <div>
                                             <p className="font-bold">Your Stats</p>
-                                            {currentUserProfile && (
+                                            {currentUserProfile ? (
                                                 <div className="text-xs text-white/60 flex gap-3">
                                                     <span>🔥 {currentUserProfile.streak}</span>
                                                     <span>{currentUserProfile.followers} followers</span>
                                                     <span>{currentUserProfile.following} following</span>
                                                 </div>
+                                            ) : (
+                                                <div className="text-xs text-white/60">Loading stats...</div>
                                             )}
                                          </div>
                                     </div>
@@ -442,9 +450,9 @@ export default function ExplorePage() {
 
                         {searchTerm && (
                             <Card className="mb-6 bg-white/5 border-white/10 backdrop-blur-sm">
-                                <CardHeader><CardTitle>Search Results ({filteredUsers.length})</CardTitle></CardHeader>
+                                <CardHeader><CardTitle>Search Results ({!isLoadingUsers && filteredUsers.length})</CardTitle></CardHeader>
                                 <CardContent className="grid md:grid-cols-1 gap-4">
-                                    {isLoadingUsers ? <Loader2 className="animate-spin" /> : filteredUsers.length > 0 ? (
+                                    {isLoadingUsers ? <div className="flex justify-center"><Loader2 className="animate-spin" /></div> : filteredUsers.length > 0 ? (
                                         filteredUsers.map(u => <UserCard key={u.uid} targetUser={u} />)
                                     ) : (
                                         <p className="text-white/60 col-span-1 text-center">No users found matching '{searchTerm}'.</p>
@@ -706,5 +714,3 @@ export default function ExplorePage() {
     </>
   );
 }
-
-    

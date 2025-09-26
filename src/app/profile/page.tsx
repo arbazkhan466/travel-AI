@@ -1,5 +1,4 @@
 
-
 'use client';
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -47,14 +46,11 @@ export default function ProfilePage() {
     const { toast } = useToast();
 
     const [profile, setProfile] = useState<Partial<UserProfile>>({
-        displayName: user?.displayName || '',
-        email: user?.email || '',
-        photoURL: user?.photoURL || '',
+        displayName: '',
+        email: '',
+        photoURL: '',
         travelStyle: '',
         interests: '',
-        followers: 0,
-        following: 0,
-        trips: 0,
     });
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
@@ -62,27 +58,41 @@ export default function ProfilePage() {
     useEffect(() => {
         async function fetchUserProfile() {
             if (user) {
-                const userDocRef = doc(db, "users", user.uid);
-                const userDoc = await getDoc(userDocRef);
-                if (userDoc.exists()) {
-                    const data = userDoc.data();
-                    setProfile(prev => ({ 
-                        ...prev, 
-                        ...data,
-                        followers: data.followers || Math.floor(Math.random() * 1000), // mock
-                        following: data.following || Math.floor(Math.random() * 500), // mock
-                        trips: (data.bookings || []).length
-                    }));
-                } else {
-                     setProfile(prev => ({ 
-                        ...prev,
-                        followers: Math.floor(Math.random() * 1000), // mock
-                        following: Math.floor(Math.random() * 500), // mock
-                        trips: 0
-                    }));
+                try {
+                    const userDocRef = doc(db, "users", user.uid);
+                    const userDoc = await getDoc(userDocRef);
+                    if (userDoc.exists()) {
+                        const data = userDoc.data();
+                        setProfile(prev => ({ 
+                            ...prev, 
+                            displayName: user.displayName || data.displayName || '',
+                            email: user.email || data.email || '',
+                            photoURL: user.photoURL || data.photoURL || '',
+                            ...data,
+                            followers: data.followers || Math.floor(Math.random() * 1000), // mock
+                            following: data.following || Math.floor(Math.random() * 500), // mock
+                            trips: (data.bookings || []).length
+                        }));
+                    } else {
+                         // Initialize with auth data if doc doesn't exist
+                         setProfile(prev => ({ 
+                            ...prev,
+                            displayName: user.displayName || '',
+                            email: user.email || '',
+                            photoURL: user.photoURL || '',
+                            followers: Math.floor(Math.random() * 1000), // mock
+                            following: Math.floor(Math.random() * 500), // mock
+                            trips: 0
+                        }));
+                    }
+                } catch (error) {
+                    console.error("Error fetching user profile:", error);
+                } finally {
+                    setIsLoading(false);
                 }
+            } else {
+                setIsLoading(false);
             }
-            setIsLoading(false);
         }
         fetchUserProfile();
     }, [user]);
@@ -97,6 +107,7 @@ export default function ProfilePage() {
         setIsSaving(true);
         try {
             const userDocRef = doc(db, "users", user.uid);
+            // Using setDoc with merge to create or update the document
             await setDoc(userDocRef, { 
                 displayName: profile.displayName,
                 email: profile.email 
@@ -126,10 +137,12 @@ export default function ProfilePage() {
         setIsSaving(true);
         try {
             const userDocRef = doc(db, "users", user.uid);
-            await updateDoc(userDocRef, {
+            // Using setDoc with merge to ensure the doc exists
+            await setDoc(userDocRef, {
                 travelStyle: profile.travelStyle,
                 interests: profile.interests,
-            });
+            }, { merge: true });
+
              toast({
                 title: 'Preferences Saved',
                 description: 'Your travel preferences have been updated.',
@@ -147,7 +160,7 @@ export default function ProfilePage() {
     
     if (isLoading) {
         return (
-             <div className="flex items-center justify-center">
+             <div className="flex items-center justify-center h-full">
                 <Loader2 className="h-8 w-8 animate-spin" />
             </div>
         )
@@ -172,15 +185,15 @@ export default function ProfilePage() {
             <CardContent className="p-6 border-t">
               <div className="flex justify-around text-center">
                   <div>
-                      <p className="font-bold text-lg">{profile.followers}</p>
+                      <p className="font-bold text-lg">{profile.followers || 0}</p>
                       <p className="text-sm text-muted-foreground">Followers</p>
                   </div>
                   <div>
-                      <p className="font-bold text-lg">{profile.following}</p>
+                      <p className="font-bold text-lg">{profile.following || 0}</p>
                       <p className="text-sm text-muted-foreground">Following</p>
                   </div>
                   <div>
-                      <p className="font-bold text-lg">{profile.trips}</p>
+                      <p className="font-bold text-lg">{profile.trips || 0}</p>
                       <p className="text-sm text-muted-foreground">Trips</p>
                   </div>
               </div>
@@ -220,7 +233,7 @@ export default function ProfilePage() {
                   </div>
                   <div className="space-y-2">
                       <Label htmlFor="email">Email</Label>
-                      <Input id="email" name="email" type="email" value={profile.email} readOnly/>
+                      <Input id="email" name="email" type="email" value={profile.email || ''} readOnly disabled/>
                   </div>
               </div>
                <Button onClick={handleUpdateProfile} disabled={isSaving}>
@@ -238,11 +251,11 @@ export default function ProfilePage() {
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="travelStyle">Travel Style</Label>
-                <Input id="travelStyle" name="travelStyle" placeholder="e.g., Backpacking, Luxury, Family, Adventure" value={profile.travelStyle} onChange={handleInputChange} />
+                <Input id="travelStyle" name="travelStyle" placeholder="e.g., Backpacking, Luxury, Family, Adventure" value={profile.travelStyle || ''} onChange={handleInputChange} />
               </div>
                <div className="space-y-2">
                 <Label htmlFor="interests">Interests</Label>
-                <Textarea id="interests" name="interests" placeholder="e.g., Hiking, museums, food tours, photography, beaches" value={profile.interests} onChange={handleInputChange} />
+                <Textarea id="interests" name="interests" placeholder="e.g., Hiking, museums, food tours, photography, beaches" value={profile.interests || ''} onChange={handleInputChange} />
               </div>
               <Button onClick={handleSavePreferences} disabled={isSaving}>
                    {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
