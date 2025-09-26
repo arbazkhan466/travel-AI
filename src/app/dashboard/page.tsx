@@ -26,14 +26,63 @@ interface UserProfile {
     interests?: string;
 }
 
+const genericSuggestions: Suggestion[] = [
+    {
+      title: "Kyoto's Autumn Spectacle",
+      description: "Experience the vibrant colors of autumn in Japan's ancient capital. A perfect blend of culture and nature.",
+      imageUrl: "https://picsum.photos/seed/kyoto/600/400",
+      aiHint: "japan temple",
+      tag: "Seasonal",
+    },
+    {
+      title: "Adventure in Patagonia",
+      description: "For the thrill-seekers. Hike through breathtaking landscapes and witness stunning glaciers.",
+      imageUrl: "https://picsum.photos/seed/patagonia/600/400",
+      aiHint: "patagonia mountains",
+      tag: "Adventure",
+    },
+    {
+      title: "The Heart of Rome",
+      description: "Explore ancient ruins, world-class art, and indulge in authentic Italian cuisine. A timeless classic.",
+      imageUrl: "https://picsum.photos/seed/rome/600/400",
+      aiHint: "rome colosseum",
+      tag: "Trending",
+    },
+];
+
+const getInitialSuggestions = (): Suggestion[] => {
+    try {
+      if (typeof window !== 'undefined') {
+        const cached = localStorage.getItem('dashboard_suggestions');
+        if (cached) {
+            const { data, timestamp } = JSON.parse(cached);
+            // Use cache if less than an hour old
+            if (Date.now() - timestamp < 3600000) {
+                return data;
+            }
+        }
+      }
+    } catch (error) {
+        console.error("Could not read suggestions from localStorage", error);
+    }
+    return [];
+};
+
+
 export default function DashboardPage() {
   const { user } = useAuth();
-  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
-  const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(true);
+  const [suggestions, setSuggestions] = useState<Suggestion[]>(getInitialSuggestions);
+  const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(suggestions.length === 0);
 
   useEffect(() => {
     async function fetchSuggestions() {
       if (user) {
+        // Only fetch if suggestions are empty (i.e., not loaded from fresh cache)
+        if (suggestions.length > 0) {
+            setIsLoadingSuggestions(false);
+            return;
+        }
+
         setIsLoadingSuggestions(true);
         let userProfile: UserProfile = {};
 
@@ -52,43 +101,40 @@ export default function DashboardPage() {
             travelStyle: userProfile.travelStyle || 'any',
             interests: userProfile.interests || 'anything',
           });
-          setSuggestions(result.suggestions);
+
+          if (result.suggestions && result.suggestions.length > 0) {
+              setSuggestions(result.suggestions);
+              if (typeof window !== 'undefined') {
+                localStorage.setItem('dashboard_suggestions', JSON.stringify({ data: result.suggestions, timestamp: Date.now() }));
+              }
+          } else {
+              setSuggestions(genericSuggestions);
+          }
 
         } catch (error) {
             console.error("Failed to fetch personalized suggestions:", error);
             // Fallback to generic suggestions on error
-            setSuggestions([
-              {
-                title: "Kyoto's Autumn Spectacle",
-                description: "Experience the vibrant colors of autumn in Japan's ancient capital. A perfect blend of culture and nature.",
-                imageUrl: "https://picsum.photos/seed/kyoto/600/400",
-                aiHint: "japan temple",
-                tag: "Seasonal",
-              },
-              {
-                title: "Adventure in Patagonia",
-                description: "For the thrill-seekers. Hike through breathtaking landscapes and witness stunning glaciers.",
-                imageUrl: "https://picsum.photos/seed/patagonia/600/400",
-                aiHint: "patagonia mountains",
-                tag: "Adventure",
-              },
-              {
-                title: "The Heart of Rome",
-                description: "Explore ancient ruins, world-class art, and indulge in authentic Italian cuisine. A timeless classic.",
-                imageUrl: "https://picsum.photos/seed/rome/600/400",
-                aiHint: "rome colosseum",
-                tag: "Trending",
-              },
-            ]);
+            setSuggestions(genericSuggestions);
         } finally {
             setIsLoadingSuggestions(false);
         }
       } else {
+        // If no user, show generic suggestions
+        setSuggestions(genericSuggestions);
         setIsLoadingSuggestions(false);
       }
     }
-    fetchSuggestions();
-  }, [user]);
+
+    // Only refetch if navigator is online, otherwise rely on initial state (cache or empty)
+    if (navigator.onLine) {
+        fetchSuggestions();
+    } else if (suggestions.length === 0) {
+        // If offline and no cache, show generic suggestions
+        setSuggestions(genericSuggestions);
+        setIsLoadingSuggestions(false);
+    }
+
+  }, [user, suggestions.length]);
 
   return (
     <>
