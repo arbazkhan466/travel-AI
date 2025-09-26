@@ -96,17 +96,23 @@ export default function SOSPage() {
     }
   };
 
-  const handleShareLocation = () => {
+  const handleShareLocation = async () => {
     if (location && navigator.share) {
-      navigator.share({
-        title: 'My Emergency Location',
-        text: `I'm in an emergency situation. My current location is: https://www.google.com/maps?q=${location.latitude},${location.longitude}`,
-      });
+      try {
+        await navigator.share({
+          title: 'My Emergency Location',
+          text: `I'm in an emergency situation. My current location is: https://www.google.com/maps?q=${location.latitude},${location.longitude}`,
+        });
+      } catch (error) {
+        // The user canceled the share action, so we don't need to show an error.
+        // We'll just log it to the console for debugging purposes.
+        console.log('Share action was cancelled or failed.', error);
+      }
     } else {
       toast({
         variant: 'destructive',
         title: 'Share Failed',
-        description: 'Could not share your location.',
+        description: 'Could not share your location. Your browser may not support this feature.',
       });
     }
   };
