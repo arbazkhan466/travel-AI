@@ -19,7 +19,7 @@ import { generatePersonalizedItinerary } from '@/ai/flows/generate-personalized-
 import { generateInteractiveTravelPlan } from '@/ai/flows/generate-interactive-travel-plan';
 import { planTripWithVoiceCommands } from '@/ai/flows/plan-trip-with-voice-commands';
 import { generateDetailedTripPlan } from '@/ai/flows/generate-detailed-trip-plan';
-import { Bot, Loader2, Mic, Save } from 'lucide-react';
+import { Bot, Loader2, Mic, Save, Map } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { doc, updateDoc, arrayUnion, setDoc, getDoc } from 'firebase/firestore';
@@ -27,6 +27,7 @@ import { db } from '@/lib/firebase/client';
 import { DatePicker } from '@/components/ui/date-picker';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import Image from 'next/image';
 
 export default function PlanPage() {
   const { user } = useAuth();
@@ -45,6 +46,7 @@ export default function PlanPage() {
   
   const [currentPlan, setCurrentPlan] = useState<any>(null);
   const [editedPlan, setEditedPlan] = useState('');
+  const [destinationForMap, setDestinationForMap] = useState('');
 
   useEffect(() => {
     if (detailedPlanResult) setEditedPlan(detailedPlanResult);
@@ -75,6 +77,7 @@ export default function PlanPage() {
       preferences: formData.get('preferences') as string,
       duration: Number(formData.get('duration')),
     };
+    setDestinationForMap(input.destination);
     const result = await generatePersonalizedItinerary(input);
     setItineraryResult(result.itinerary);
     setCurrentPlan({ type: 'plan', details: { ...input, itinerary: result.itinerary }, name: `Trip to ${input.destination}` });
@@ -94,6 +97,7 @@ export default function PlanPage() {
       interests: formData.get('interests-interactive') as string,
       budget: formData.get('budget-interactive') as string,
     };
+    setDestinationForMap(input.destination);
     const result = await generateInteractiveTravelPlan(input);
     setInteractivePlanResult(result.plan);
     setCurrentPlan({ type: 'plan', details: { ...input, plan: result.plan }, name: `Interactive plan for ${input.destination}` });
@@ -110,6 +114,8 @@ export default function PlanPage() {
     const input = {
       voiceCommand: formData.get('voice-command') as string,
     };
+    // This is a simplification. A real implementation would parse the destination from the voice command.
+    setDestinationForMap('travel'); 
     const result = await planTripWithVoiceCommands(input);
     setVoiceCommandResult(result.itinerary);
     setCurrentPlan({ type: 'plan', details: { ...input, itinerary: result.itinerary }, name: `Voice-command trip` });
@@ -138,6 +144,7 @@ export default function PlanPage() {
       hobbies: formData.get('hobbies') as string,
     };
 
+    setDestinationForMap(input.destinations.split(',')[0]);
     const result = await generateDetailedTripPlan(input);
     setDetailedPlanResult(result.plan);
     setCurrentPlan({ type: 'plan', details: { ...input, plan: result.plan }, name: `Detailed plan for ${input.destinations.split(',')[0]}` });
@@ -192,41 +199,61 @@ export default function PlanPage() {
     }
   }
   
-  const ResultDisplay = ({ isLoading, result }: { isLoading: boolean; result: string }) => (
-    <Card className="mt-6">
-      <CardHeader>
-        <div className="flex justify-between items-center">
-            <CardTitle className="flex items-center gap-2 font-headline">
-            <Bot /> AI Generated Plan
-            </CardTitle>
-            {result && !isLoading && (
-            <Button size="sm" onClick={handleSavePlan} disabled={isSaving}>
-                {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                Save Trip
-            </Button>
-            )}
+  const ResultDisplay = ({ isLoading, result, destination }: { isLoading: boolean; result: string, destination: string }) => (
+    <div className="mt-6">
+      {isLoading ? (
+        <div className="flex items-center justify-center p-10">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
-        <CardDescription>Here's what the AI came up with. You can edit the plan below before saving.</CardDescription>
-      </CardHeader>
-      <CardContent className="min-h-[200px]">
-        {isLoading ? (
-          <div className="flex items-center justify-center">
-            <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          </div>
-        ) : (
-          result ? (
-            <Textarea
-              value={editedPlan}
-              onChange={(e) => setEditedPlan(e.target.value)}
-              className="min-h-[400px] font-body text-sm"
-              placeholder="Your generated plan will appear here. Edit it as you like."
-            />
-          ) : (
-             <div className="text-center text-muted-foreground p-8">Your result will appear here.</div>
-          )
-        )}
-      </CardContent>
-    </Card>
+      ) : result ? (
+        <div className="grid md:grid-cols-2 gap-6 items-start">
+          <Card>
+            <CardHeader>
+              <div className="flex justify-between items-center">
+                  <CardTitle className="flex items-center gap-2 font-headline">
+                  <Bot /> AI Generated Plan
+                  </CardTitle>
+                  <Button size="sm" onClick={handleSavePlan} disabled={isSaving}>
+                      {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                      Save Trip
+                  </Button>
+              </div>
+              <CardDescription>Here's what the AI came up with. You can edit the plan below before saving.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Textarea
+                value={editedPlan}
+                onChange={(e) => setEditedPlan(e.target.value)}
+                className="min-h-[400px] font-body text-sm"
+                placeholder="Your generated plan will appear here. Edit it as you like."
+              />
+            </CardContent>
+          </Card>
+          <Card>
+             <CardHeader>
+                <CardTitle className="flex items-center gap-2 font-headline">
+                    <Map /> Navigation Map
+                </CardTitle>
+                <CardDescription>A visual overview of your destination.</CardDescription>
+             </CardHeader>
+             <CardContent>
+                <div className="aspect-video w-full rounded-lg overflow-hidden bg-muted">
+                    <Image 
+                        src={`https://picsum.photos/seed/${destination.trim()}/800/600`}
+                        alt={`Map of ${destination}`}
+                        width={800}
+                        height={600}
+                        className="w-full h-full object-cover"
+                        data-ai-hint="city map"
+                    />
+                </div>
+             </CardContent>
+          </Card>
+        </div>
+      ) : (
+        <div className="text-center text-muted-foreground p-8">Your result will appear here.</div>
+      )}
+    </div>
   );
 
   return (
@@ -330,7 +357,7 @@ export default function PlanPage() {
               </CardFooter>
             </form>
           </Card>
-          <ResultDisplay isLoading={isLoadingDetailed} result={detailedPlanResult} />
+          <ResultDisplay isLoading={isLoadingDetailed} result={detailedPlanResult} destination={destinationForMap} />
         </TabsContent>
         
         <TabsContent value="itinerary">
@@ -364,7 +391,7 @@ export default function PlanPage() {
               </CardFooter>
             </form>
           </Card>
-          <ResultDisplay isLoading={isLoadingItinerary} result={itineraryResult} />
+          <ResultDisplay isLoading={isLoadingItinerary} result={itineraryResult} destination={destinationForMap} />
         </TabsContent>
         
         <TabsContent value="interactive">
@@ -402,7 +429,7 @@ export default function PlanPage() {
               </CardFooter>
             </form>
           </Card>
-          <ResultDisplay isLoading={isLoadingInteractive} result={interactivePlanResult} />
+          <ResultDisplay isLoading={isLoadingInteractive} result={interactivePlanResult} destination={destinationForMap} />
         </TabsContent>
         
         <TabsContent value="voice">
@@ -429,7 +456,7 @@ export default function PlanPage() {
               </CardFooter>
             </form>
           </Card>
-          <ResultDisplay isLoading={isLoadingVoice} result={voiceCommandResult} />
+          <ResultDisplay isLoading={isLoadingVoice} result={voiceCommandResult} destination={destinationForMap} />
         </TabsContent>
       </Tabs>
     </>
