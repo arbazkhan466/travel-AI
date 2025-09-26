@@ -56,7 +56,7 @@ Trip Details:
 
 Emergency Contact for reference (do not include in plan): {{{emergencyContact}}}
 
-Create a comprehensive plan that includes specific activity suggestions, restaurant recommendations (considering dietary preferences), transport logistics between locations, and alternative options. Structure the output in a clear, easy-to-read format.`,
+Create a comprehensive plan that includes specific activity suggestions, restaurant recommendations (considering dietary preferences), transport logistics between locations, and alternative options. Structure the output as a prioritized, point-by-point list for each day to make it easy to follow.`,
 });
 
 const generateDetailedTripPlanFlow = ai.defineFlow(
