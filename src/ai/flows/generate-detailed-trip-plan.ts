@@ -76,8 +76,13 @@ const generateDetailedTripPlanFlow = ai.defineFlow(
       return output;
     } catch (e: any) {
       console.error(e);
-      if (e.message && (e.message.includes('503') || e.message.includes('Service Unavailable') || e.message.includes('overloaded'))) {
-        return { plan: "The AI service is temporarily overloaded. Please try again in a few moments." };
+      if (e.message) {
+        if (e.message.includes('429') || e.message.includes('resource has been exhausted')) {
+           return { plan: "The AI service is experiencing high demand. Please try again in a few moments." };
+        }
+        if (e.message.includes('503') || e.message.includes('Service Unavailable') || e.message.includes('overloaded')) {
+            return { plan: "The AI service is temporarily unavailable. Please try again in a few moments." };
+        }
       }
       return { plan: "An unexpected error occurred while generating the plan. Please try again." };
     }
