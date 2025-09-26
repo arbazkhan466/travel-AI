@@ -239,12 +239,13 @@ export default function PlanPage() {
              <CardContent>
                 <div className="aspect-video w-full rounded-lg overflow-hidden bg-muted">
                     <Image 
-                        src={`https://picsum.photos/seed/${destination.trim()}/800/600`}
+                        src={`https://picsum.photos/seed/${destination.trim().replace(/\s/g, '-')}/800/600`}
                         alt={`Map of ${destination}`}
                         width={800}
                         height={600}
                         className="w-full h-full object-cover"
                         data-ai-hint="city map"
+                        key={destination}
                     />
                 </div>
              </CardContent>
@@ -261,7 +262,15 @@ export default function PlanPage() {
       <h1 className="text-3xl font-bold tracking-tight font-headline">Plan Your Next Adventure</h1>
       <p className="text-muted-foreground">Use our AI tools to craft the perfect trip.</p>
       
-      <Tabs defaultValue="detailed" className="w-full mt-4" onValueChange={() => setCurrentPlan(null)}>
+      <Tabs defaultValue="detailed" className="w-full mt-4" onValueChange={() => {
+        setCurrentPlan(null);
+        setItineraryResult('');
+        setInteractivePlanResult('');
+        setVoiceCommandResult('');
+        setDetailedPlanResult('');
+        setEditedPlan('');
+        setDestinationForMap('');
+      }}>
         <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="detailed">Detailed Planner</TabsTrigger>
           <TabsTrigger value="itinerary">Personalized Itinerary</TabsTrigger>
@@ -462,5 +471,3 @@ export default function PlanPage() {
     </>
   );
 }
-
-    
