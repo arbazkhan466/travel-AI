@@ -111,11 +111,13 @@ export default function PlanPage() {
     setEditedPlan('');
     setCurrentPlan(null);
     const formData = new FormData(event.currentTarget);
+    const command = formData.get('voice-command') as string;
     const input = {
-      voiceCommand: formData.get('voice-command') as string,
+      voiceCommand: command,
     };
     // This is a simplification. A real implementation would parse the destination from the voice command.
-    setDestinationForMap('travel'); 
+    const destinationGuess = command.split(' to ').pop()?.split(' ')[0] || 'travel';
+    setDestinationForMap(destinationGuess); 
     const result = await planTripWithVoiceCommands(input);
     setVoiceCommandResult(result.itinerary);
     setCurrentPlan({ type: 'plan', details: { ...input, itinerary: result.itinerary }, name: `Voice-command trip` });
@@ -130,9 +132,10 @@ export default function PlanPage() {
     setCurrentPlan(null);
 
     const formData = new FormData(event.currentTarget);
+    const destinations = formData.get('destinations') as string;
     const input = {
       fromLocation: formData.get('fromLocation') as string,
-      destinations: formData.get('destinations') as string,
+      destinations: destinations,
       startDate: formData.get('startDate') as string,
       endDate: formData.get('endDate') as string,
       budget: formData.get('budget') as string,
@@ -144,10 +147,10 @@ export default function PlanPage() {
       hobbies: formData.get('hobbies') as string,
     };
 
-    setDestinationForMap(input.destinations.split(',')[0]);
+    setDestinationForMap(destinations.split(',')[0]);
     const result = await generateDetailedTripPlan(input);
     setDetailedPlanResult(result.plan);
-    setCurrentPlan({ type: 'plan', details: { ...input, plan: result.plan }, name: `Detailed plan for ${input.destinations.split(',')[0]}` });
+    setCurrentPlan({ type: 'plan', details: { ...input, plan: result.plan }, name: `Detailed plan for ${destinations.split(',')[0]}` });
     setIsLoadingDetailed(false);
   }
 
