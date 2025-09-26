@@ -66,12 +66,20 @@ const generateDetailedTripPlanFlow = ai.defineFlow(
     outputSchema: GenerateDetailedTripPlanOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
-    if (!output) {
-      return {
-        plan: 'The AI model could not generate a detailed plan based on your inputs. Please try again with different details.',
-      };
+    try {
+      const {output} = await prompt(input);
+      if (!output) {
+        return {
+          plan: 'The AI model could not generate a detailed plan based on your inputs. Please try again with different details.',
+        };
+      }
+      return output;
+    } catch (e: any) {
+      console.error(e);
+      if (e.message && (e.message.includes('503') || e.message.includes('Service Unavailable') || e.message.includes('overloaded'))) {
+        return { plan: "The AI service is temporarily overloaded. Please try again in a few moments." };
+      }
+      return { plan: "An unexpected error occurred while generating the plan. Please try again." };
     }
-    return output;
   }
 );
