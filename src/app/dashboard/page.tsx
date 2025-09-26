@@ -28,25 +28,25 @@ interface UserProfile {
 
 const genericSuggestions: Suggestion[] = [
     {
-      title: "Kyoto's Autumn Spectacle",
-      description: "Experience the vibrant colors of autumn in Japan's ancient capital. A perfect blend of culture and nature.",
-      imageUrl: "https://picsum.photos/seed/kyoto/600/400",
-      aiHint: "japan temple",
+      title: "Mysore Dasara Festival",
+      description: "Experience the world-famous Dasara festival in Mysore. A spectacular procession of elephants, music, and culture.",
+      imageUrl: "https://picsum.photos/seed/dasara/600/400",
+      aiHint: "indian festival",
+      tag: "Festival",
+    },
+    {
+      title: "Oktoberfest in Munich",
+      description: "Join the world's largest beer festival. Enjoy traditional Bavarian music, food, and of course, beer.",
+      imageUrl: "https://picsum.photos/seed/oktoberfest/600/400",
+      aiHint: "beer festival",
+      tag: "Event",
+    },
+    {
+      title: "Cherry Blossoms in Kyoto",
+      description: "Witness the stunning beauty of cherry blossoms in full bloom. A magical experience in Japan's ancient capital.",
+      imageUrl: "https://picsum.photos/seed/kyoto-cherry/600/400",
+      aiHint: "cherry blossom",
       tag: "Seasonal",
-    },
-    {
-      title: "Adventure in Patagonia",
-      description: "For the thrill-seekers. Hike through breathtaking landscapes and witness stunning glaciers.",
-      imageUrl: "https://picsum.photos/seed/patagonia/600/400",
-      aiHint: "patagonia mountains",
-      tag: "Adventure",
-    },
-    {
-      title: "The Heart of Rome",
-      description: "Explore ancient ruins, world-class art, and indulge in authentic Italian cuisine. A timeless classic.",
-      imageUrl: "https://picsum.photos/seed/rome/600/400",
-      aiHint: "rome colosseum",
-      tag: "Trending",
     },
 ];
 
@@ -97,9 +97,13 @@ export default function DashboardPage() {
             };
           }
         
+          const currentDate = new Date().toISOString().split('T')[0];
+          
           const result = await getPersonalizedSuggestions({
             travelStyle: userProfile.travelStyle || 'any',
             interests: userProfile.interests || 'anything',
+            currentLocation: 'Mysore, India', // Placeholder for demonstration
+            currentDate: currentDate
           });
 
           if (result.suggestions && result.suggestions.length > 0) {
