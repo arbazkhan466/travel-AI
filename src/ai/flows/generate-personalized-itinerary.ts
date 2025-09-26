@@ -14,13 +14,13 @@ import {z} from 'genkit';
 
 const GeneratePersonalizedItineraryInputSchema = z.object({
   destination: z.string().describe('The desired destination for the trip.'),
-  preferences: z.string().describe('The user\u2019s preferences for the trip, including interests, budget, and travel style.'),
+  preferences: z.string().describe('The user’s preferences for the trip, including interests, budget, and travel style.'),
   duration: z.number().describe('The duration of the trip in days.'),
 });
 export type GeneratePersonalizedItineraryInput = z.infer<typeof GeneratePersonalizedItineraryInputSchema>;
 
 const GeneratePersonalizedItineraryOutputSchema = z.object({
-  itinerary: z.string().describe('A detailed travel itinerary including daily activities, accommodations, and transportation suggestions.'),
+  itinerary: z.string().describe('A detailed travel itinerary including daily activities, accommodations, and transportation suggestions. If you cannot generate an itinerary, return an error message.'),
 });
 export type GeneratePersonalizedItineraryOutput = z.infer<typeof GeneratePersonalizedItineraryOutputSchema>;
 
@@ -49,6 +49,11 @@ const generatePersonalizedItineraryFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await prompt(input);
-    return output!;
+    if (!output) {
+      return {
+        itinerary: 'The AI model could not generate an itinerary based on your inputs. Please try again.',
+      };
+    }
+    return output;
   }
 );

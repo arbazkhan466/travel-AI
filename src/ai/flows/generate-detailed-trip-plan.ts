@@ -27,7 +27,7 @@ const GenerateDetailedTripPlanInputSchema = z.object({
 export type GenerateDetailedTripPlanInput = z.infer<typeof GenerateDetailedTripPlanInputSchema>;
 
 const GenerateDetailedTripPlanOutputSchema = z.object({
-  plan: z.string().describe('A very detailed, day-by-day itinerary based on all the provided user preferences.'),
+  plan: z.string().describe('A very detailed, day-by-day itinerary based on all the provided user preferences. If you cannot generate a plan, return an error message.'),
 });
 export type GenerateDetailedTripPlanOutput = z.infer<typeof GenerateDetailedTripPlanOutputSchema>;
 
@@ -67,6 +67,11 @@ const generateDetailedTripPlanFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await prompt(input);
-    return output!;
+    if (!output) {
+      return {
+        plan: 'The AI model could not generate a detailed plan based on your inputs. Please try again with different details.',
+      };
+    }
+    return output;
   }
 );

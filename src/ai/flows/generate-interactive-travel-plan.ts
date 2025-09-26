@@ -21,7 +21,7 @@ export type GenerateInteractiveTravelPlanInput = z.infer<
 >;
 
 const GenerateInteractiveTravelPlanOutputSchema = z.object({
-  plan: z.string().describe('The generated day-wise interactive travel plan.'),
+  plan: z.string().describe('The generated day-wise interactive travel plan. If you cannot generate a plan, return an error message.'),
 });
 export type GenerateInteractiveTravelPlanOutput = z.infer<
   typeof GenerateInteractiveTravelPlanOutputSchema
@@ -48,6 +48,11 @@ const generateInteractiveTravelPlanFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await prompt(input);
-    return output!;
+    if (!output) {
+      return {
+        plan: 'The AI model could not generate an interactive plan based on your inputs. Please try again.',
+      };
+    }
+    return output;
   }
 );

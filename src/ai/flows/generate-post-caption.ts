@@ -26,7 +26,7 @@ const GeneratePostCaptionOutputSchema = z.object({
   caption: z
     .string()
     .describe(
-      'A short, engaging, and relevant social media caption for the photo, including 2-3 relevant hashtags.'
+      'A short, engaging, and relevant social media caption for the photo, including 2-3 relevant hashtags. If a caption cannot be generated, return an error message.'
     ),
 });
 export type GeneratePostCaptionOutput = z.infer<
@@ -58,6 +58,11 @@ const generatePostCaptionFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await prompt(input);
-    return output!;
+    if (!output) {
+      return {
+        caption: 'Could not generate a caption for this image. Please try again.',
+      };
+    }
+    return output;
   }
 );

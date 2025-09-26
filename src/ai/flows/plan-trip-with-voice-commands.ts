@@ -16,7 +16,7 @@ const PlanTripWithVoiceCommandsInputSchema = z.object({
 export type PlanTripWithVoiceCommandsInput = z.infer<typeof PlanTripWithVoiceCommandsInputSchema>;
 
 const PlanTripWithVoiceCommandsOutputSchema = z.object({
-  itinerary: z.string().describe('The generated travel itinerary.'),
+  itinerary: z.string().describe('The generated travel itinerary. If you cannot generate an itinerary, return an error message.'),
 });
 export type PlanTripWithVoiceCommandsOutput = z.infer<typeof PlanTripWithVoiceCommandsOutputSchema>;
 
@@ -41,6 +41,11 @@ const planTripWithVoiceCommandsFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await prompt(input);
-    return output!;
+    if (!output) {
+      return {
+        itinerary: 'The AI model could not understand your voice command. Please try again.',
+      };
+    }
+    return output;
   }
 );

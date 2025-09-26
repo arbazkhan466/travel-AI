@@ -19,7 +19,7 @@ const GetPersonalizedSuggestionsInputSchema = z.object({
 export type GetPersonalizedSuggestionsInput = z.infer<typeof GetPersonalizedSuggestionsInputSchema>;
 
 const GetPersonalizedSuggestionsOutputSchema = z.object({
-  suggestions: z.array(SuggestionSchema).describe("A list of 3 personalized travel suggestions."),
+  suggestions: z.array(SuggestionSchema).describe("A list of 3 personalized travel suggestions. If you cannot generate suggestions, return an empty array."),
 });
 export type GetPersonalizedSuggestionsOutput = z.infer<typeof GetPersonalizedSuggestionsOutputSchema>;
 
@@ -49,6 +49,9 @@ const getPersonalizedSuggestionsFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await prompt(input);
-    return output!;
+    if (!output) {
+      return { suggestions: [] };
+    }
+    return output;
   }
 );
