@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   Select,
   SelectContent,
@@ -14,8 +15,115 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
-import { ArrowRightLeft, Bot, Camera, Loader2, Send } from 'lucide-react';
+import { ArrowRightLeft, Bot, Camera, Compass, Loader2, Send, Navigation, AlertCircle } from 'lucide-react';
 import { getHealthAndFirstAidSuggestions, HealthAndFirstAidSuggestionsOutput } from '@/ai/flows/get-health-and-first-aid-suggestions';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { useToast } from '@/hooks/use-toast';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+
+const ARNavigation = () => {
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const { toast } = useToast();
+    const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+    const [isArNavOpen, setIsArNavOpen] = useState(false);
+    const [distance, setDistance] = useState(250);
+    const [direction, setDirection] = useState('N');
+
+    useEffect(() => {
+        if (isArNavOpen) {
+            const getCameraPermission = async () => {
+              try {
+                const stream = await navigator.mediaDevices.getUserMedia({video: true});
+                setHasCameraPermission(true);
+
+                if (videoRef.current) {
+                  videoRef.current.srcObject = stream;
+                }
+              } catch (error) {
+                console.error('Error accessing camera:', error);
+                setHasCameraPermission(false);
+                toast({
+                  variant: 'destructive',
+                  title: 'Camera Access Denied',
+                  description: 'Please enable camera permissions in your browser settings to use this app.',
+                });
+              }
+            };
+
+            getCameraPermission();
+        } else {
+            // Stop camera when dialog is closed
+            if (videoRef.current && videoRef.current.srcObject) {
+                const stream = videoRef.current.srcObject as MediaStream;
+                stream.getTracks().forEach(track => track.stop());
+                videoRef.current.srcObject = null;
+            }
+        }
+    }, [isArNavOpen, toast]);
+
+    useEffect(() => {
+        let interval: NodeJS.Timeout;
+        if(isArNavOpen && hasCameraPermission) {
+            interval = setInterval(() => {
+                setDistance(d => Math.max(0, d - (Math.random() * 5)));
+                const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+                setDirection(directions[Math.floor(Math.random() * directions.length)]);
+            }, 1500);
+        }
+        return () => {
+            if(interval) clearInterval(interval);
+        };
+    }, [isArNavOpen, hasCameraPermission]);
+
+    return (
+        <Dialog open={isArNavOpen} onOpenChange={setIsArNavOpen}>
+            <DialogTrigger asChild>
+                <Button size="lg">Launch AR Navigation</Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-3xl h-[80vh] flex flex-col bg-black border-white/20 text-white">
+                <DialogHeader>
+                    <DialogTitle className="font-headline text-2xl text-white">AR Navigation</DialogTitle>
+                    <DialogDescription className="text-white/70">Point your device to see navigation overlays.</DialogDescription>
+                </DialogHeader>
+                <div className="flex-1 relative rounded-lg overflow-hidden">
+                    <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted />
+                    
+                     {hasCameraPermission === false && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/80">
+                           <Alert variant="destructive" className="max-w-sm">
+                              <AlertCircle className="h-4 w-4" />
+                              <AlertTitle>Camera Access Denied</AlertTitle>
+                              <AlertDescription>
+                                Please enable camera permissions in your browser to use AR Navigation.
+                              </AlertDescription>
+                            </Alert>
+                        </div>
+                    )}
+                    
+                    {hasCameraPermission && (
+                        <>
+                            {/* Compass */}
+                            <div className="absolute top-4 left-4 w-24 h-24 bg-black/50 rounded-full flex items-center justify-center text-white font-bold text-3xl border-2 border-white/50">
+                               <Compass className="absolute h-20 w-20 opacity-20" />
+                               <span style={{ transform: `rotate(${-45}deg)` }} className="transition-transform duration-500">{direction}</span>
+                            </div>
+                            
+                            {/* Destination Info */}
+                            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 w-11/12 bg-black/60 backdrop-blur-md p-4 rounded-lg text-center border border-white/20">
+                                <h3 className="text-lg font-bold font-headline">Eiffel Tower</h3>
+                                <p className="text-4xl font-light tracking-tighter my-2">{distance.toFixed(0)}m</p>
+                                <div className="flex items-center justify-center gap-2 text-primary">
+                                    <Navigation className="h-5 w-5" />
+                                    <span>Head North-West</span>
+                                </div>
+                            </div>
+                        </>
+                    )}
+                </div>
+            </DialogContent>
+        </Dialog>
+    )
+}
 
 export default function ToolsPage() {
     const [healthResult, setHealthResult] = useState<HealthAndFirstAidSuggestionsOutput | null>(null);
@@ -188,7 +296,7 @@ export default function ToolsPage() {
                 <CardContent className="flex flex-col items-center justify-center space-y-4 p-10">
                     <Camera className="h-24 w-24 text-muted-foreground" />
                     <p className="max-w-xs text-muted-foreground">Point your device's camera at your surroundings to start augmented reality navigation.</p>
-                    <Button size="lg">Launch AR Navigation</Button>
+                    <ARNavigation />
                 </CardContent>
             </Card>
         </TabsContent>
@@ -229,3 +337,5 @@ export default function ToolsPage() {
     </>
   );
 }
+
+    
