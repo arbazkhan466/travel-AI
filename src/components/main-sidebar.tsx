@@ -80,10 +80,12 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
         </Link>
       </div>
       <div className='p-4'>
-        <Button size="sm" className="w-full bg-red-600 hover:bg-red-700 text-white">
-          <Shield className="mr-2 h-4 w-4" />
-          Dynamic SOS
-        </Button>
+        <Link href="/sos">
+          <Button size="sm" className="w-full bg-red-600 hover:bg-red-700 text-white">
+            <Shield className="mr-2 h-4 w-4" />
+            Dynamic SOS
+          </Button>
+        </Link>
       </div>
       <div className="flex-1">
         <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
