@@ -35,9 +35,12 @@ const prompt = ai.definePrompt({
   name: 'getPersonalizedSuggestionsPrompt',
   input: {schema: GetPersonalizedSuggestionsInputSchema},
   output: {schema: GetPersonalizedSuggestionsOutputSchema},
-  prompt: `You are an expert travel consultant who provides real-time, relevant suggestions. Based on the user's preferences and their current location and date, generate 3 unique and exciting travel suggestions.
+  prompt: `You are an expert travel consultant providing hyper-relevant, real-time suggestions. Your task is to generate 3 unique and exciting travel suggestions based on the user's preferences, current location, and date.
 
-Prioritize suggestions for local events, festivals, or time-sensitive activities happening on or around the current date in the user's location.
+You MUST follow this strict order of prioritization for your suggestions:
+1.  **Local First:** Your top priority is to find suggestions for local events, festivals, or time-sensitive activities happening on or around the current date in the user's immediate location.
+2.  **National Second:** If no relevant local events are available, provide suggestions for travel within the user's current country.
+3.  **International Last:** If neither local nor national options are compelling, suggest international travel destinations that align with the user's interests and travel style.
 
 User's Travel Style: {{{travelStyle}}}
 User's Interests: {{{interests}}}
