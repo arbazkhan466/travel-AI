@@ -154,12 +154,11 @@ export default function PlanPage() {
     try {
       const userDocRef = doc(db, "users", user.uid);
 
-      // Create a mutable copy of the plan details to update
       let updatedDetails = { ...currentPlan.details };
 
-      if (updatedDetails.plan) {
+      if ('plan' in updatedDetails) {
         updatedDetails.plan = editedPlan;
-      } else if (updatedDetails.itinerary) {
+      } else if ('itinerary' in updatedDetails) {
         updatedDetails.itinerary = editedPlan;
       }
 
@@ -173,9 +172,12 @@ export default function PlanPage() {
       };
       
       const userDoc = await getDoc(userDocRef);
+      
       if (!userDoc.exists()) {
+        // If the user document doesn't exist, create it with the new plan.
         await setDoc(userDocRef, { bookings: [planData] });
       } else {
+        // If it exists, update the bookings array.
         await updateDoc(userDocRef, {
             bookings: arrayUnion(planData)
         });
