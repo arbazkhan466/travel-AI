@@ -240,12 +240,14 @@ const handleBookingFlow = ai.defineFlow(
   async (input) => {
     try {
         const llmResponse = await prompt(input);
-        
-        if (!llmResponse.toolRequest) {
-          return { results: [], error: "The AI model did not request any tools. Cannot process booking." };
-        }
+        const toolRequest = llmResponse.toolRequest();
 
-        const toolResponse = await llmResponse.toolRequest();
+        if (!toolRequest) {
+          console.error("The AI model did not request any tools.");
+          return { results: [], error: "The AI model could not process the booking request. Please try rephrasing your search." };
+        }
+        
+        const toolResponse = await toolRequest;
         const toolOutput = toolResponse.tool?.("findBookings")?.output;
         
         if (toolOutput?.results) {
@@ -265,5 +267,3 @@ const handleBookingFlow = ai.defineFlow(
     }
   }
 );
-
-    
