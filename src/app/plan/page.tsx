@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -44,11 +44,30 @@ export default function PlanPage() {
   const [isSaving, setIsSaving] = useState(false);
   
   const [currentPlan, setCurrentPlan] = useState<any>(null);
+  const [editedPlan, setEditedPlan] = useState('');
+
+  useEffect(() => {
+    if (detailedPlanResult) setEditedPlan(detailedPlanResult);
+  }, [detailedPlanResult]);
+
+  useEffect(() => {
+    if (itineraryResult) setEditedPlan(itineraryResult);
+  }, [itineraryResult]);
+
+  useEffect(() => {
+    if (interactivePlanResult) setEditedPlan(interactivePlanResult);
+  }, [interactivePlanResult]);
+  
+  useEffect(() => {
+    if (voiceCommandResult) setEditedPlan(voiceCommandResult);
+  }, [voiceCommandResult]);
+
 
   async function handleItinerarySubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setIsLoadingItinerary(true);
     setItineraryResult('');
+    setEditedPlan('');
     setCurrentPlan(null);
     const formData = new FormData(event.currentTarget);
     const input = {
@@ -66,6 +85,7 @@ export default function PlanPage() {
     event.preventDefault();
     setIsLoadingInteractive(true);
     setInteractivePlanResult('');
+    setEditedPlan('');
     setCurrentPlan(null);
     const formData = new FormData(event.currentTarget);
      const input = {
@@ -84,6 +104,7 @@ export default function PlanPage() {
     event.preventDefault();
     setIsLoadingVoice(true);
     setVoiceCommandResult('');
+    setEditedPlan('');
     setCurrentPlan(null);
     const formData = new FormData(event.currentTarget);
     const input = {
@@ -99,6 +120,7 @@ export default function PlanPage() {
     event.preventDefault();
     setIsLoadingDetailed(true);
     setDetailedPlanResult('');
+    setEditedPlan('');
     setCurrentPlan(null);
 
     const formData = new FormData(event.currentTarget);
@@ -131,11 +153,21 @@ export default function PlanPage() {
     setIsSaving(true);
     try {
       const userDocRef = doc(db, "users", user.uid);
+
+      // Create a mutable copy of the plan details to update
+      let updatedDetails = { ...currentPlan.details };
+
+      if (updatedDetails.plan) {
+        updatedDetails.plan = editedPlan;
+      } else if (updatedDetails.itinerary) {
+        updatedDetails.itinerary = editedPlan;
+      }
+
       const planData = {
         id: `plan_${Date.now()}`,
         type: 'plan',
         name: currentPlan.name,
-        details: currentPlan.details,
+        details: updatedDetails,
         bookingDate: new Date().toISOString(),
         status: 'Planned'
       };
@@ -172,15 +204,24 @@ export default function PlanPage() {
             </Button>
             )}
         </div>
-        <CardDescription>Here's what the AI came up with based on your input.</CardDescription>
+        <CardDescription>Here's what the AI came up with. You can edit the plan below before saving.</CardDescription>
       </CardHeader>
-      <CardContent className="min-h-[100px]">
+      <CardContent className="min-h-[200px]">
         {isLoading ? (
           <div className="flex items-center justify-center">
             <Loader2 className="h-8 w-8 animate-spin text-primary" />
           </div>
         ) : (
-          <pre className="whitespace-pre-wrap font-body text-sm">{result || "Your result will appear here."}</pre>
+          result ? (
+            <Textarea
+              value={editedPlan}
+              onChange={(e) => setEditedPlan(e.target.value)}
+              className="min-h-[400px] font-body text-sm"
+              placeholder="Your generated plan will appear here. Edit it as you like."
+            />
+          ) : (
+             <div className="text-center text-muted-foreground p-8">Your result will appear here.</div>
+          )
         )}
       </CardContent>
     </Card>
@@ -392,3 +433,5 @@ export default function PlanPage() {
     </>
   );
 }
+
+    
