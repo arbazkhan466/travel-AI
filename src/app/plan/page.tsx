@@ -31,7 +31,7 @@ import Image from 'next/image';
 
 // Helper function to safely extract destination from various plan structures
 const getDestinationFromPlan = (plan: any): string => {
-    if (!plan || !plan.details) return 'default';
+    if (!plan || !plan.details) return 'world';
     const details = plan.details;
     if (details.destination) return details.destination;
     if (details.destinations) return details.destinations.split(',')[0];
@@ -51,14 +51,6 @@ const getDestinationFromPlan = (plan: any): string => {
     }
     return 'travel';
 }
-
-// Helper function to create a safe seed for the image URL
-const createSafeSeed = (text: string): string => {
-    if (!text) return 'random-trip';
-    // Remove special characters, limit length, and replace spaces
-    return text.replace(/[^a-zA-Z0-9\s]/g, '').trim().slice(0, 50).replace(/\s+/g, '-');
-}
-
 
 export default function PlanPage() {
   const { user } = useAuth();
@@ -228,7 +220,8 @@ export default function PlanPage() {
   
   const ResultDisplay = ({ isLoading, result, plan }: { isLoading: boolean; result: string; plan: any }) => {
     const destination = getDestinationFromPlan(plan);
-    const imageSeed = createSafeSeed(destination);
+    const mapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${encodeURIComponent(destination)}&zoom=10&size=800x600&maptype=roadmap&markers=color:red%7Clabel:D%7C${encodeURIComponent(destination)}&key=${process.env.NEXT_PUBLIC_FIREBASE_API_KEY}`;
+
 
     return (
         <div className="mt-6">
@@ -270,13 +263,13 @@ export default function PlanPage() {
                 <CardContent>
                     <div className="aspect-video w-full rounded-lg overflow-hidden bg-muted">
                         <Image 
-                            src={`https://picsum.photos/seed/${imageSeed}/800/600`}
+                            src={mapUrl}
                             alt={`Map of ${destination}`}
                             width={800}
                             height={600}
                             className="w-full h-full object-cover"
                             data-ai-hint="city map"
-                            key={imageSeed}
+                            key={destination}
                         />
                     </div>
                 </CardContent>
