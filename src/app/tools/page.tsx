@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
-import { ArrowRightLeft, Bot, Camera, Compass, Loader2, Send, Navigation, AlertCircle } from 'lucide-react';
+import { ArrowRightLeft, Bot, Camera, Compass, Loader2, Send, Navigation, AlertCircle, LocateFixed, WifiOff } from 'lucide-react';
 import { getHealthAndFirstAidSuggestions, HealthAndFirstAidSuggestionsOutput } from '@/ai/flows/get-health-and-first-aid-suggestions';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -26,11 +26,18 @@ const ARNavigation = () => {
     const { toast } = useToast();
     const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
     const [isArNavOpen, setIsArNavOpen] = useState(false);
+    
+    // Location State
+    const [location, setLocation] = useState<{latitude: number; longitude: number} | null>(null);
+    const [locationError, setLocationError] = useState<string | null>(null);
+
+    // Simulated Navigation State
     const [distance, setDistance] = useState(250);
     const [direction, setDirection] = useState('N');
 
     useEffect(() => {
         if (isArNavOpen) {
+            // --- Request Camera Permission ---
             const getCameraPermission = async () => {
               try {
                 const stream = await navigator.mediaDevices.getUserMedia({video: true});
@@ -51,19 +58,45 @@ const ARNavigation = () => {
             };
 
             getCameraPermission();
-        } else {
-            // Stop camera when dialog is closed
-            if (videoRef.current && videoRef.current.srcObject) {
-                const stream = videoRef.current.srcObject as MediaStream;
-                stream.getTracks().forEach(track => track.stop());
-                videoRef.current.srcObject = null;
+
+            // --- Request Location Permission & Watch Position ---
+            if (!navigator.geolocation) {
+                setLocationError("Geolocation is not supported by your browser.");
+                return;
             }
+
+            const watchId = navigator.geolocation.watchPosition(
+                (position) => {
+                    setLocation({
+                        latitude: position.coords.latitude,
+                        longitude: position.coords.longitude,
+                    });
+                    setLocationError(null);
+                },
+                (error) => {
+                    setLocationError(error.message);
+                    setLocation(null);
+                },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+            );
+
+            // Cleanup function
+            return () => {
+                 navigator.geolocation.clearWatch(watchId);
+                 // Stop camera stream when dialog is closed
+                if (videoRef.current && videoRef.current.srcObject) {
+                    const stream = videoRef.current.srcObject as MediaStream;
+                    stream.getTracks().forEach(track => track.stop());
+                    videoRef.current.srcObject = null;
+                }
+            };
         }
     }, [isArNavOpen, toast]);
 
     useEffect(() => {
         let interval: NodeJS.Timeout;
         if(isArNavOpen && hasCameraPermission) {
+            // This interval simulates the destination getting closer
             interval = setInterval(() => {
                 setDistance(d => Math.max(0, d - (Math.random() * 5)));
                 const directions = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -107,6 +140,27 @@ const ARNavigation = () => {
                                <Compass className="absolute h-20 w-20 opacity-20" />
                                <span style={{ transform: `rotate(${-45}deg)` }} className="transition-transform duration-500">{direction}</span>
                             </div>
+
+                             {/* Location Display */}
+                            <div className="absolute top-4 right-4 bg-black/50 p-2 rounded-lg text-xs border border-white/20">
+                                {location ? (
+                                    <>
+                                        <div className="flex items-center gap-2 text-green-400">
+                                            <LocateFixed className="h-4 w-4" /> <span>GPS Lock</span>
+                                        </div>
+                                        <p>Lat: {location.latitude.toFixed(4)}</p>
+                                        <p>Lon: {location.longitude.toFixed(4)}</p>
+                                    </>
+                                ) : locationError ? (
+                                    <div className="flex items-center gap-2 text-red-400">
+                                         <WifiOff className="h-4 w-4" /> <span>GPS Error</span>
+                                    </div>
+                                ) : (
+                                     <div className="flex items-center gap-2">
+                                         <Loader2 className="h-4 w-4 animate-spin" /> <span>Acquiring...</span>
+                                    </div>
+                                )}
+                            </div>
                             
                             {/* Destination Info */}
                             <div className="absolute bottom-4 left-1/2 -translate-x-1/2 w-11/12 bg-black/60 backdrop-blur-md p-4 rounded-lg text-center border border-white/20">
@@ -147,14 +201,28 @@ export default function ToolsPage() {
       <h1 className="text-3xl font-bold tracking-tight font-headline">Traveler's Toolkit</h1>
       <p className="text-muted-foreground">Essential tools for a seamless journey.</p>
       
-      <Tabs defaultValue="converter" className="w-full mt-4">
+      <Tabs defaultValue="ar" className="w-full mt-4">
         <TabsList className="grid w-full grid-cols-5">
+          <TabsTrigger value="ar">AR Navigation</TabsTrigger>
           <TabsTrigger value="converter">Currency Converter</TabsTrigger>
           <TabsTrigger value="translator">Translator</TabsTrigger>
           <TabsTrigger value="health">Health Assist</TabsTrigger>
-          <TabsTrigger value="ar">AR Navigation</TabsTrigger>
           <TabsTrigger value="personal-ai">Personal AI</TabsTrigger>
         </TabsList>
+        
+        <TabsContent value="ar">
+            <Card className="text-center">
+                <CardHeader>
+                    <CardTitle className="font-headline">AR Navigation</CardTitle>
+                    <CardDescription>Navigate the world like never before. Point your device's camera at your surroundings to start augmented reality navigation.</CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col items-center justify-center space-y-4 p-10">
+                    <Navigation className="h-24 w-24 text-muted-foreground" />
+                    <p className="max-w-xs text-muted-foreground">Get live directions overlaid on your camera view. Perfect for walking in unfamiliar cities.</p>
+                    <ARNavigation />
+                </CardContent>
+            </Card>
+        </TabsContent>
 
         <TabsContent value="converter">
           <Card>
@@ -287,20 +355,6 @@ export default function ToolsPage() {
             )}
         </TabsContent>
 
-        <TabsContent value="ar">
-            <Card className="text-center">
-                <CardHeader>
-                    <CardTitle className="font-headline">AR Navigation</CardTitle>
-                    <CardDescription>Navigate the world like never before.</CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col items-center justify-center space-y-4 p-10">
-                    <Camera className="h-24 w-24 text-muted-foreground" />
-                    <p className="max-w-xs text-muted-foreground">Point your device's camera at your surroundings to start augmented reality navigation.</p>
-                    <ARNavigation />
-                </CardContent>
-            </Card>
-        </TabsContent>
-
         <TabsContent value="personal-ai">
             <Card className="h-[600px] flex flex-col">
                 <CardHeader>
@@ -338,4 +392,3 @@ export default function ToolsPage() {
   );
 }
 
-    
