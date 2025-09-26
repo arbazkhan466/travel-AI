@@ -19,7 +19,7 @@ import { generatePersonalizedItinerary } from '@/ai/flows/generate-personalized-
 import { generateInteractiveTravelPlan } from '@/ai/flows/generate-interactive-travel-plan';
 import { planTripWithVoiceCommands } from '@/ai/flows/plan-trip-with-voice-commands';
 import { generateDetailedTripPlan } from '@/ai/flows/generate-detailed-trip-plan';
-import { Bot, Loader2, Mic, Save, Map } from 'lucide-react';
+import { Bot, Loader2, Mic, Save, Map, RefreshCw } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { doc, updateDoc, arrayUnion, setDoc, getDoc } from 'firebase/firestore';
@@ -52,6 +52,8 @@ const getDestinationFromPlan = (plan: any): string => {
     return 'travel';
 }
 
+type GeneratorFunction = (input: any) => Promise<{ itinerary?: string; plan?: string }>;
+
 export default function PlanPage() {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -61,14 +63,12 @@ export default function PlanPage() {
   const [voiceCommandResult, setVoiceCommandResult] = useState('');
   const [detailedPlanResult, setDetailedPlanResult] = useState('');
   
-  const [isLoadingItinerary, setIsLoadingItinerary] = useState(false);
-  const [isLoadingInteractive, setIsLoadingInteractive] = useState(false);
-  const [isLoadingVoice, setIsLoadingVoice] = useState(false);
-  const [isLoadingDetailed, setIsLoadingDetailed] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   
   const [currentPlan, setCurrentPlan] = useState<any>(null);
   const [editedPlan, setEditedPlan] = useState('');
+  const [lastRequest, setLastRequest] = useState<{ generator: GeneratorFunction; input: any } | null>(null);
 
   useEffect(() => {
     if (detailedPlanResult) setEditedPlan(detailedPlanResult);
@@ -89,7 +89,7 @@ export default function PlanPage() {
 
   async function handleItinerarySubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setIsLoadingItinerary(true);
+    setIsLoading(true);
     setItineraryResult('');
     setEditedPlan('');
     setCurrentPlan(null);
@@ -99,15 +99,16 @@ export default function PlanPage() {
       preferences: formData.get('preferences') as string,
       duration: Number(formData.get('duration')),
     };
+    setLastRequest({ generator: generatePersonalizedItinerary, input });
     const result = await generatePersonalizedItinerary(input);
     setItineraryResult(result.itinerary);
     setCurrentPlan({ type: 'plan', details: { ...input, itinerary: result.itinerary }, name: `Trip to ${input.destination}` });
-    setIsLoadingItinerary(false);
+    setIsLoading(false);
   }
 
   async function handleInteractivePlanSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setIsLoadingInteractive(true);
+    setIsLoading(true);
     setInteractivePlanResult('');
     setEditedPlan('');
     setCurrentPlan(null);
@@ -118,15 +119,16 @@ export default function PlanPage() {
       interests: formData.get('interests-interactive') as string,
       budget: formData.get('budget-interactive') as string,
     };
+    setLastRequest({ generator: generateInteractiveTravelPlan, input });
     const result = await generateInteractiveTravelPlan(input);
     setInteractivePlanResult(result.plan);
     setCurrentPlan({ type: 'plan', details: { ...input, plan: result.plan, 'destination-interactive': input.destination }, name: `Interactive plan for ${input.destination}` });
-    setIsLoadingInteractive(false);
+    setIsLoading(false);
   }
 
   async function handleVoiceCommandSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setIsLoadingVoice(true);
+    setIsLoading(true);
     setVoiceCommandResult('');
     setEditedPlan('');
     setCurrentPlan(null);
@@ -135,15 +137,16 @@ export default function PlanPage() {
     const input = {
       voiceCommand: command,
     };
+    setLastRequest({ generator: planTripWithVoiceCommands, input });
     const result = await planTripWithVoiceCommands(input);
     setVoiceCommandResult(result.itinerary);
     setCurrentPlan({ type: 'plan', details: { ...input, itinerary: result.itinerary }, name: `Voice-command trip` });
-    setIsLoadingVoice(false);
+    setIsLoading(false);
   }
 
   async function handleDetailedPlanSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setIsLoadingDetailed(true);
+    setIsLoading(true);
     setDetailedPlanResult('');
     setEditedPlan('');
     setCurrentPlan(null);
@@ -163,12 +166,44 @@ export default function PlanPage() {
       emergencyContact: formData.get('emergencyContact') as string,
       hobbies: formData.get('hobbies') as string,
     };
-
+    setLastRequest({ generator: generateDetailedTripPlan, input });
     const result = await generateDetailedTripPlan(input);
     setDetailedPlanResult(result.plan);
     setCurrentPlan({ type: 'plan', details: { ...input, plan: result.plan }, name: `Detailed plan for ${destinations.split(',')[0]}` });
-    setIsLoadingDetailed(false);
+    setIsLoading(false);
   }
+
+  const handleRegenerate = async () => {
+    if (!lastRequest) return;
+    setIsLoading(true);
+    setEditedPlan('');
+    setItineraryResult('');
+    setInteractivePlanResult('');
+    setVoiceCommandResult('');
+    setDetailedPlanResult('');
+
+    const result = await lastRequest.generator(lastRequest.input);
+    const planText = result.plan || result.itinerary || '';
+    
+    // Find which result to set based on the generator function name
+    if (lastRequest.generator.name === 'generateDetailedTripPlan') {
+        setDetailedPlanResult(planText);
+    } else if (lastRequest.generator.name === 'generatePersonalizedItinerary') {
+        setItineraryResult(planText);
+    } else if (lastRequest.generator.name === 'generateInteractiveTravelPlan') {
+        setInteractivePlanResult(planText);
+    } else if (lastRequest.generator.name === 'planTripWithVoiceCommands') {
+        setVoiceCommandResult(planText);
+    }
+
+    // Update current plan details
+    setCurrentPlan((prev: any) => ({
+      ...prev,
+      details: { ...(prev?.details || {}), plan: planText, itinerary: planText },
+    }));
+
+    setIsLoading(false);
+  };
 
 
   async function handleSavePlan() {
@@ -237,10 +272,16 @@ export default function PlanPage() {
                     <CardTitle className="flex items-center gap-2 font-headline">
                     <Bot /> AI Generated Plan
                     </CardTitle>
-                    <Button size="sm" onClick={handleSavePlan} disabled={isSaving}>
-                        {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                        Save Trip
-                    </Button>
+                    <div className="flex items-center gap-2">
+                         <Button variant="outline" size="sm" onClick={handleRegenerate} disabled={isLoading}>
+                            <RefreshCw className="mr-2 h-4 w-4" />
+                            Regenerate
+                        </Button>
+                        <Button size="sm" onClick={handleSavePlan} disabled={isSaving}>
+                            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                            Save Trip
+                        </Button>
+                    </div>
                 </div>
                 <CardDescription>Here's what the AI came up with. You can edit the plan below before saving.</CardDescription>
                 </CardHeader>
@@ -383,14 +424,14 @@ export default function PlanPage() {
                 </div>
               </CardContent>
               <CardFooter>
-                <Button type="submit" disabled={isLoadingDetailed}>
-                  {isLoadingDetailed && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Generate Detailed Plan
                 </Button>
               </CardFooter>
             </form>
           </Card>
-          <ResultDisplay isLoading={isLoadingDetailed} result={detailedPlanResult} plan={currentPlan} />
+          <ResultDisplay isLoading={isLoading} result={detailedPlanResult} plan={currentPlan} />
         </TabsContent>
         
         <TabsContent value="itinerary">
@@ -417,14 +458,14 @@ export default function PlanPage() {
                 </div>
               </CardContent>
               <CardFooter>
-                <Button type="submit" disabled={isLoadingItinerary}>
-                  {isLoadingItinerary && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Generate Itinerary
                 </Button>
               </CardFooter>
             </form>
           </Card>
-          <ResultDisplay isLoading={isLoadingItinerary} result={itineraryResult} plan={currentPlan} />
+          <ResultDisplay isLoading={isLoading} result={itineraryResult} plan={currentPlan} />
         </TabsContent>
         
         <TabsContent value="interactive">
@@ -455,14 +496,14 @@ export default function PlanPage() {
                 </div>
               </CardContent>
               <CardFooter>
-                <Button type="submit" disabled={isLoadingInteractive}>
-                  {isLoadingInteractive && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <Button type="submit" disabled={isLoading}>
+                  {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Generate Interactive Plan
                 </Button>
               </CardFooter>
             </form>
           </Card>
-          <ResultDisplay isLoading={isLoadingInteractive} result={interactivePlanResult} plan={currentPlan} />
+          <ResultDisplay isLoading={isLoading} result={interactivePlanResult} plan={currentPlan} />
         </TabsContent>
         
         <TabsContent value="voice">
@@ -482,18 +523,16 @@ export default function PlanPage() {
                 </div>
               </CardContent>
               <CardFooter>
-                <Button type="submit" disabled={isLoadingVoice}>
-                 {isLoadingVoice && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <Button type="submit" disabled={isLoading}>
+                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Process Command
                 </Button>
               </CardFooter>
             </form>
           </Card>
-          <ResultDisplay isLoading={isLoadingVoice} result={voiceCommandResult} plan={currentPlan} />
+          <ResultDisplay isLoading={isLoading} result={voiceCommandResult} plan={currentPlan} />
         </TabsContent>
       </Tabs>
     </>
   );
 }
-
-    
