@@ -44,7 +44,8 @@ const getDestinationFromPlan = (plan: any): string => {
             if (command.includes(keyword)) {
                 const parts = command.split(keyword);
                 if (parts.length > 1) {
-                    return parts[1].split(' ')[0]; // Take the first word after the keyword
+                    // Take the word after the keyword, removing potential trailing noise
+                    return parts[1].split(' ')[0].replace(/[^a-zA-Z\s]/g, '');
                 }
             }
         }
@@ -536,3 +537,5 @@ export default function PlanPage() {
     </>
   );
 }
+
+    
