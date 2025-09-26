@@ -35,7 +35,7 @@ const getDestinationFromPlan = (plan: any): string => {
     const details = plan.details;
     if (details.destination) return details.destination;
     if (details.destinations) return details.destinations.split(',')[0];
-    if (details.destination-interactive) return details['destination-interactive'];
+    if (details['destination-interactive']) return details['destination-interactive'];
     // Fallback for voice command
     if (details.voiceCommand) {
         const command = details.voiceCommand.toLowerCase();
@@ -128,7 +128,7 @@ export default function PlanPage() {
     };
     const result = await generateInteractiveTravelPlan(input);
     setInteractivePlanResult(result.plan);
-    setCurrentPlan({ type: 'plan', details: { ...input, plan: result.plan }, name: `Interactive plan for ${input.destination}` });
+    setCurrentPlan({ type: 'plan', details: { ...input, plan: result.plan, 'destination-interactive': input.destination }, name: `Interactive plan for ${input.destination}` });
     setIsLoadingInteractive(false);
   }
 
@@ -502,3 +502,5 @@ export default function PlanPage() {
     </>
   );
 }
+
+    
