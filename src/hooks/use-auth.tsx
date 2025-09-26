@@ -4,8 +4,9 @@
 import {createContext, useContext, useEffect, useState} from 'react';
 import type {User} from 'firebase/auth';
 import {onAuthStateChanged} from 'firebase/auth';
-import {auth} from '@/lib/firebase/client';
+import {auth, db} from '@/lib/firebase/client';
 import {Loader2} from 'lucide-react';
+import { doc, getDoc } from 'firebase/firestore';
 
 interface AuthContextType {
   user: User | null;
@@ -22,7 +23,19 @@ export const AuthProvider = ({children}: {children: React.ReactNode}) => {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, user => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      if (user) {
+        // Pre-emptively fetch user document to cache it for offline access.
+        // This helps prevent "client is offline" errors for subsequent reads.
+        try {
+          const userDocRef = doc(db, 'users', user.uid);
+          await getDoc(userDocRef);
+        } catch (error) {
+          // We can console.log here, but we don't want to block the UI
+          // if this fails. The components themselves will handle fetch errors.
+          console.warn("Could not pre-fetch user data for offline use:", error);
+        }
+      }
       setUser(user);
       setIsLoading(false);
     });
