@@ -70,75 +70,83 @@ const getInitialSuggestions = (): Suggestion[] => {
 
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, isLoading: isAuthLoading } = useAuth();
   const [suggestions, setSuggestions] = useState<Suggestion[]>(getInitialSuggestions);
-  const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(suggestions.length === 0);
+  const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(true);
 
   useEffect(() => {
     async function fetchSuggestions() {
-      if (user) {
-        // Only fetch if suggestions are empty (i.e., not loaded from fresh cache)
-        if (suggestions.length > 0) {
-            setIsLoadingSuggestions(false);
-            return;
-        }
-
-        setIsLoadingSuggestions(true);
-        let userProfile: UserProfile = {};
-
-        try {
-          const userDocRef = doc(db, "users", user.uid);
-          const userDoc = await getDoc(userDocRef);
-          if (userDoc.exists()) {
-            const data = userDoc.data();
-            userProfile = {
-              travelStyle: data.travelStyle,
-              interests: data.interests,
-            };
-          }
-        
-          const currentDate = new Date().toISOString().split('T')[0];
-          
-          const result = await getPersonalizedSuggestions({
-            travelStyle: userProfile.travelStyle || 'any',
-            interests: userProfile.interests || 'anything',
-            currentLocation: 'Mysore, India', // Placeholder for demonstration
-            currentDate: currentDate
-          });
-
-          if (result.suggestions && result.suggestions.length > 0) {
-              setSuggestions(result.suggestions);
-              if (typeof window !== 'undefined') {
-                localStorage.setItem('dashboard_suggestions', JSON.stringify({ data: result.suggestions, timestamp: Date.now() }));
-              }
-          } else {
-              setSuggestions(genericSuggestions);
-          }
-
-        } catch (error) {
-            console.error("Failed to fetch personalized suggestions:", error);
-            // Fallback to generic suggestions on error
-            setSuggestions(genericSuggestions);
-        } finally {
-            setIsLoadingSuggestions(false);
-        }
-      } else {
-        // If no user, show generic suggestions
+      // If there's no user, show generic suggestions and stop loading.
+      if (!user) {
         setSuggestions(genericSuggestions);
         setIsLoadingSuggestions(false);
+        return;
+      }
+      
+      // If suggestions are already loaded from a fresh cache, don't re-fetch.
+      if (suggestions.length > 0) {
+        setIsLoadingSuggestions(false);
+        return;
+      }
+
+      setIsLoadingSuggestions(true);
+      let userProfile: UserProfile = {};
+
+      try {
+        const userDocRef = doc(db, "users", user.uid);
+        const userDoc = await getDoc(userDocRef);
+
+        if (userDoc.exists()) {
+          const data = userDoc.data();
+          userProfile = {
+            travelStyle: data.travelStyle,
+            interests: data.interests,
+          };
+        }
+      
+        const currentDate = new Date().toISOString().split('T')[0];
+        
+        const result = await getPersonalizedSuggestions({
+          travelStyle: userProfile.travelStyle || 'any',
+          interests: userProfile.interests || 'anything',
+          currentLocation: 'Mysore, India', // Placeholder for demonstration
+          currentDate: currentDate
+        });
+
+        if (result.suggestions && result.suggestions.length > 0) {
+            setSuggestions(result.suggestions);
+            if (typeof window !== 'undefined') {
+              localStorage.setItem('dashboard_suggestions', JSON.stringify({ data: result.suggestions, timestamp: Date.now() }));
+            }
+        } else {
+            setSuggestions(genericSuggestions);
+        }
+
+      } catch (error) {
+          console.error("Failed to fetch personalized suggestions:", error);
+          // Fallback to generic suggestions on any error (including offline)
+          setSuggestions(genericSuggestions);
+      } finally {
+          setIsLoadingSuggestions(false);
       }
     }
 
-    // Only refetch if navigator is online, otherwise rely on initial state (cache or empty)
-    if (navigator.onLine) {
-        fetchSuggestions();
-    } else if (suggestions.length === 0) {
-        // If offline and no cache, show generic suggestions
-        setSuggestions(genericSuggestions);
-        setIsLoadingSuggestions(false);
+    // Wait until authentication is resolved before fetching.
+    if (!isAuthLoading) {
+      // Only refetch if navigator is online, otherwise rely on initial state (cache or empty)
+      if (navigator.onLine) {
+          fetchSuggestions();
+      } else if (suggestions.length === 0) {
+          // If offline and no cache, show generic suggestions
+          setSuggestions(genericSuggestions);
+          setIsLoadingSuggestions(false);
+      } else {
+          // If offline but we have cached suggestions, just stop loading
+          setIsLoadingSuggestions(false);
+      }
     }
 
-  }, [user, suggestions.length]);
+  }, [user, isAuthLoading, suggestions.length]);
 
   return (
     <>
@@ -225,5 +233,3 @@ export default function DashboardPage() {
     </>
   )
 }
-
-    

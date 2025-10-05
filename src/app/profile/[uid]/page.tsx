@@ -41,7 +41,7 @@ interface UserProfile {
 }
 
 export default function PublicProfilePage() {
-    const { user: currentUser } = useAuth();
+    const { user: currentUser, isLoading: isAuthLoading } = useAuth();
     const { toast } = useToast();
     const params = useParams();
     const uid = params.uid as string;
@@ -56,37 +56,39 @@ export default function PublicProfilePage() {
         if (!uid) return;
         setIsLoading(true);
 
-        async function fetchUserProfile() {
-            try {
-                const userDocRef = doc(db, "users", uid);
-                const userDoc = await getDoc(userDocRef);
-                if (userDoc.exists()) {
-                    const data = userDoc.data();
-                    setProfile({ 
-                        ...data,
-                        uid: userDoc.id,
-                        followers: data.followers || Math.floor(Math.random() * 1000), // mock
-                        following: data.following || Math.floor(Math.random() * 500), // mock
-                        trips: (data.bookings || []).length
-                    });
-                }
-            } catch (error) {
-                console.error("Error fetching user profile:", error);
-            } finally {
-                setIsLoading(false);
+        const userDocRef = doc(db, "users", uid);
+        const unsubscribe = onSnapshot(userDocRef, (userDoc) => {
+            if (userDoc.exists()) {
+                const data = userDoc.data();
+                setProfile({ 
+                    ...data,
+                    uid: userDoc.id,
+                    followers: data.followers || Math.floor(Math.random() * 1000), // mock
+                    following: data.following || Math.floor(Math.random() * 500), // mock
+                    trips: (data.bookings || []).length
+                });
+            } else {
+                setProfile(null);
             }
-        }
-        fetchUserProfile();
+            setIsLoading(false);
+        }, (error) => {
+            console.error("Error fetching user profile:", error);
+            setIsLoading(false);
+        });
 
-        if (currentUser) {
-            const friendDocRef = doc(db, `users/${currentUser.uid}/friends`, uid);
-            const unsub = onSnapshot(friendDocRef, (doc) => {
-                setIsFriend(doc.exists());
-            });
-            return () => unsub();
-        }
+        return () => unsubscribe();
+    }, [uid]);
 
-    }, [uid, currentUser]);
+    useEffect(() => {
+        if (!currentUser || !uid || isAuthLoading) return;
+        
+        const friendDocRef = doc(db, `users/${currentUser.uid}/friends`, uid);
+        const unsub = onSnapshot(friendDocRef, (doc) => {
+            setIsFriend(doc.exists());
+        });
+        return () => unsub();
+
+    }, [uid, currentUser, isAuthLoading]);
     
     const handleFollowRequest = async () => {
         if (!currentUser || !profile || !profile.uid) return;
@@ -107,7 +109,7 @@ export default function PublicProfilePage() {
         }
     };
 
-    if (isLoading) {
+    if (isLoading || isAuthLoading) {
         return (
              <div className="flex items-center justify-center h-full">
                 <Loader2 className="h-8 w-8 animate-spin" />

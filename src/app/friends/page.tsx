@@ -46,7 +46,7 @@ interface FriendRequest {
 }
 
 export default function FriendsPage() {
-  const { user } = useAuth();
+  const { user, isLoading: isAuthLoading } = useAuth();
   const { toast } = useToast();
   
   const [friends, setFriends] = useState<UserProfile[]>([]);
@@ -57,6 +57,7 @@ export default function FriendsPage() {
   
   // Fetch friend requests
   useEffect(() => {
+    if (isAuthLoading) return;
     if (!user) {
       setIsLoadingRequests(false);
       return;
@@ -76,10 +77,11 @@ export default function FriendsPage() {
       setIsLoadingRequests(false);
     });
     return () => unsubscribe();
-  }, [user]);
+  }, [user, isAuthLoading]);
 
   // Fetch current friends
   useEffect(() => {
+    if (isAuthLoading) return;
     if (!user) {
       setIsLoadingFriends(false);
       return;
@@ -87,11 +89,11 @@ export default function FriendsPage() {
     setIsLoadingFriends(true);
     const friendsRef = collection(db, `users/${user.uid}/friends`);
     const unsubscribe = onSnapshot(friendsRef, async (snapshot) => {
-      try {
-        const friendsData: UserProfile[] = [];
-        for (const docSnap of snapshot.docs) {
-          const friendId = docSnap.id;
-          const userDocRef = doc(db, 'users', friendId);
+      const friendsData: UserProfile[] = [];
+      for (const docSnap of snapshot.docs) {
+        const friendId = docSnap.id;
+        const userDocRef = doc(db, 'users', friendId);
+        try {
           const userDoc = await getDoc(userDocRef);
           if (userDoc.exists()) {
             const userData = userDoc.data();
@@ -102,19 +104,18 @@ export default function FriendsPage() {
               photoURL: userData.photoURL,
             });
           }
+        } catch (error) {
+           console.error(`Failed to fetch profile for friend ${friendId}:`, error);
         }
-        setFriends(friendsData);
-      } catch (error) {
-        console.error("Error fetching friends' profiles: ", error);
-      } finally {
-        setIsLoadingFriends(false);
       }
+      setFriends(friendsData);
+      setIsLoadingFriends(false);
     }, (error) => {
       console.error("Error fetching friends list: ", error);
       setIsLoadingFriends(false);
     });
     return () => unsubscribe();
-  }, [user]);
+  }, [user, isAuthLoading]);
 
 
   const handleAcceptRequest = async (request: FriendRequest) => {

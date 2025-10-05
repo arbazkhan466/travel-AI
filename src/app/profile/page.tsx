@@ -15,8 +15,8 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/hooks/use-auth.tsx"
 import { Award, Camera, Loader2, Shield, Star, Users, Briefcase } from "lucide-react"
-import { useEffect, useState } from "react"
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore"
+import { useEffect, useState, useCallback } from "react"
+import { doc, getDoc, setDoc, updateDoc, onSnapshot } from "firebase/firestore"
 import { db } from "@/lib/firebase/client"
 import { useToast } from "@/hooks/use-toast"
 import { updateProfile } from "firebase/auth"
@@ -42,69 +42,53 @@ interface UserProfile {
 }
 
 export default function ProfilePage() {
-    const { user } = useAuth();
+    const { user, isLoading: isAuthLoading } = useAuth();
     const { toast } = useToast();
 
-    const [profile, setProfile] = useState<Partial<UserProfile>>({
-        displayName: '',
-        email: '',
-        photoURL: '',
-        travelStyle: '',
-        interests: '',
-    });
+    const [profile, setProfile] = useState<Partial<UserProfile>>({});
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
 
+    const initializeProfile = useCallback((user: any, data: any = {}) => {
+        setProfile({
+            displayName: user.displayName || data.displayName || '',
+            email: user.email || data.email || '',
+            photoURL: user.photoURL || data.photoURL || '',
+            travelStyle: data.travelStyle || '',
+            interests: data.interests || '',
+            followers: data.followers || 0,
+            following: data.following || 0,
+            trips: (data.bookings || []).length,
+        });
+    }, []);
+
     useEffect(() => {
-        async function fetchUserProfile() {
-            if (user) {
-                try {
-                    const userDocRef = doc(db, "users", user.uid);
-                    const userDoc = await getDoc(userDocRef);
-                    if (userDoc.exists()) {
-                        const data = userDoc.data();
-                        setProfile(prev => ({ 
-                            ...prev, 
-                            displayName: user.displayName || data.displayName || '',
-                            email: user.email || data.email || '',
-                            photoURL: user.photoURL || data.photoURL || '',
-                            ...data,
-                            followers: data.followers || Math.floor(Math.random() * 1000), // mock
-                            following: data.following || Math.floor(Math.random() * 500), // mock
-                            trips: (data.bookings || []).length
-                        }));
-                    } else {
-                         // Initialize with auth data if doc doesn't exist
-                         setProfile(prev => ({ 
-                            ...prev,
-                            displayName: user.displayName || '',
-                            email: user.email || '',
-                            photoURL: user.photoURL || '',
-                            followers: Math.floor(Math.random() * 1000), // mock
-                            following: Math.floor(Math.random() * 500), // mock
-                            trips: 0
-                        }));
-                    }
-                } catch (error) {
-                    console.error("Error fetching user profile:", error);
-                     // If offline and data is not in cache, fallback to auth data
-                    if (user) {
-                        setProfile(prev => ({
-                            ...prev,
-                            displayName: user.displayName || '',
-                            email: user.email || '',
-                            photoURL: user.photoURL || '',
-                        }));
-                    }
-                } finally {
-                    setIsLoading(false);
-                }
-            } else {
-                setIsLoading(false);
-            }
+        if (isAuthLoading) {
+            setIsLoading(true);
+            return;
         }
-        fetchUserProfile();
-    }, [user]);
+        if (!user) {
+            setIsLoading(false);
+            return;
+        }
+
+        const userDocRef = doc(db, "users", user.uid);
+        const unsubscribe = onSnapshot(userDocRef, (doc) => {
+            if (doc.exists()) {
+                initializeProfile(user, doc.data());
+            } else {
+                initializeProfile(user);
+            }
+            setIsLoading(false);
+        }, (error) => {
+            console.error("Error fetching user profile:", error);
+            // If there's an error (e.g., offline), fallback to auth data
+            initializeProfile(user);
+            setIsLoading(false);
+        });
+
+        return () => unsubscribe();
+    }, [user, isAuthLoading, initializeProfile]);
 
     const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         const { name, value } = e.target;
@@ -116,7 +100,6 @@ export default function ProfilePage() {
         setIsSaving(true);
         try {
             const userDocRef = doc(db, "users", user.uid);
-            // Using setDoc with merge to create or update the document
             await setDoc(userDocRef, { 
                 displayName: profile.displayName,
                 email: profile.email 
@@ -146,7 +129,6 @@ export default function ProfilePage() {
         setIsSaving(true);
         try {
             const userDocRef = doc(db, "users", user.uid);
-            // Using setDoc with merge to ensure the doc exists
             await setDoc(userDocRef, {
                 travelStyle: profile.travelStyle,
                 interests: profile.interests,

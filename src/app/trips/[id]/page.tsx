@@ -94,44 +94,48 @@ const getTripLocation = (booking: Booking | null) => {
 
 
 export default function TripDetailPage() {
-    const { user } = useAuth();
+    const { user, isLoading: isAuthLoading } = useAuth();
     const params = useParams();
     const { id } = params;
     const [trip, setTrip] = useState<Booking | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
+        if (isAuthLoading) {
+            return;
+        }
+        if (!user || !id) {
+            setIsLoading(false);
+            return;
+        }
+
         async function fetchTripDetails() {
-            if (user && id) {
-                try {
-                    const userDocRef = doc(db, "users", user.uid);
-                    const userDoc = await getDoc(userDocRef);
-                    if (userDoc.exists()) {
-                        const userData = userDoc.data();
-                        const bookings = userData.bookings as Booking[] || [];
-                        const foundTrip = bookings.find(b => b.id === id);
-                        if (foundTrip) {
-                            setTrip(foundTrip);
-                        }
+            setIsLoading(true);
+            try {
+                const userDocRef = doc(db, "users", user!.uid);
+                const userDoc = await getDoc(userDocRef);
+                if (userDoc.exists()) {
+                    const userData = userDoc.data();
+                    const bookings = userData.bookings as Booking[] || [];
+                    const foundTrip = bookings.find(b => b.id === id);
+                    if (foundTrip) {
+                        setTrip(foundTrip);
+                    } else {
+                        setTrip(null);
                     }
-                } catch (error) {
-                    console.error("Error fetching trip details:", error);
-                } finally {
-                    setIsLoading(false);
                 }
-            } else if (!user) {
-                // If user is not logged in, stop loading.
-                 setIsLoading(false);
+            } catch (error) {
+                console.error("Error fetching trip details:", error);
+                setTrip(null);
+            } finally {
+                setIsLoading(false);
             }
         }
         
-        // Wait for user to be available before fetching
-        if(user !== undefined) {
-             fetchTripDetails();
-        }
-    }, [user, id]);
+        fetchTripDetails();
+    }, [user, id, isAuthLoading]);
 
-  if (isLoading) {
+  if (isLoading || isAuthLoading) {
     return <div className="flex justify-center items-center py-20"><Loader2 className="h-10 w-10 animate-spin" /></div>
   }
   

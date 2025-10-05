@@ -77,12 +77,12 @@ type Post = {
 
 
 export default function ExplorePage() {
-    const { user } = useAuth();
+    const { user, isLoading: isAuthLoading } = useAuth();
     const { toast } = useToast();
     const [searchTerm, setSearchTerm] = useState('');
     const [allUsers, setAllUsers] = useState<UserProfile[]>([]);
     const [filteredUsers, setFilteredUsers] = useState<UserProfile[]>([]);
-    const [isLoadingUsers, setIsLoadingUsers] = useState(false);
+    const [isLoadingUsers, setIsLoadingUsers] = useState(true);
     const [currentUserProfile, setCurrentUserProfile] = useState<UserProfile | null>(null);
     
     // Create Post State
@@ -100,75 +100,80 @@ export default function ExplorePage() {
     const canvasRef = useRef<HTMLCanvasElement>(null);
 
     useEffect(() => {
-        const fetchPosts = async () => {
-            setIsLoadingFeed(true);
-            try {
-                const postsQuery = query(collection(db, "posts"), orderBy("createdAt", "desc"));
-                const querySnapshot = await getDocs(postsQuery);
-                const posts: Post[] = [];
-                querySnapshot.forEach((doc) => {
-                    posts.push({ id: doc.id, ...doc.data() } as Post);
-                });
-                setFeedItems(posts);
-            } catch (error) {
-                console.error("Error fetching posts: ", error);
-                toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch feed.' });
-            } finally {
-                setIsLoadingFeed(false);
-            }
-        };
-        fetchPosts();
+        setIsLoadingFeed(true);
+        const postsQuery = query(collection(db, "posts"), orderBy("createdAt", "desc"));
+        
+        const unsubscribe = onSnapshot(postsQuery, (querySnapshot) => {
+            const posts: Post[] = [];
+            querySnapshot.forEach((doc) => {
+                posts.push({ id: doc.id, ...doc.data() } as Post);
+            });
+            setFeedItems(posts);
+            setIsLoadingFeed(false);
+        }, (error) => {
+            console.error("Error fetching posts: ", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch feed.' });
+            setIsLoadingFeed(false);
+        });
+
+        return () => unsubscribe();
     }, [toast]);
     
     useEffect(() => {
-        if (!user) return;
+        if (isAuthLoading) {
+            return;
+        }
         setIsLoadingUsers(true);
 
-        // Fetch current user's profile
-        const userDocRef = doc(db, 'users', user.uid);
-        const unsubUser = onSnapshot(userDocRef, (doc) => {
-            if (doc.exists()) {
-                const data = doc.data();
-                setCurrentUserProfile({
-                    uid: doc.id,
-                    displayName: data.displayName || 'Unnamed User',
-                    email: data.email,
-                    photoURL: data.photoURL,
-                    followers: data.followers || Math.floor(Math.random() * 1000), // mock
-                    following: data.following || Math.floor(Math.random() * 500), // mock
-                    streak: data.streak || Math.floor(Math.random() * 50), // mock
-                })
-            }
-        });
-
-        // Fetch all other users
-        const q = query(collection(db, 'users'));
-        const unsubscribe = onSnapshot(q, async (querySnapshot) => {
-          const usersData: UserProfile[] = [];
-          querySnapshot.forEach((doc) => {
-            if (doc.id === user.uid) return;
-            const data = doc.data();
-            usersData.push({
-              uid: doc.id,
-              displayName: data.displayName || 'Unnamed User',
-              email: data.email,
-              photoURL: data.photoURL,
-              followers: data.followers || Math.floor(Math.random() * 1000), // mock
-              following: data.following || Math.floor(Math.random() * 500), // mock
-              streak: data.streak || Math.floor(Math.random() * 50), // mock
+        if (user) {
+            // Fetch current user's profile
+            const userDocRef = doc(db, 'users', user.uid);
+            const unsubUser = onSnapshot(userDocRef, (doc) => {
+                if (doc.exists()) {
+                    const data = doc.data();
+                    setCurrentUserProfile({
+                        uid: doc.id,
+                        displayName: data.displayName || 'Unnamed User',
+                        email: data.email,
+                        photoURL: data.photoURL,
+                        followers: data.followers || Math.floor(Math.random() * 1000), // mock
+                        following: data.following || Math.floor(Math.random() * 500), // mock
+                        streak: data.streak || Math.floor(Math.random() * 50), // mock
+                    })
+                }
             });
-          });
-          setAllUsers(usersData);
-          setIsLoadingUsers(false);
-        }, (error) => {
-            console.error("Error fetching all users:", error);
+
+            // Fetch all other users
+            const q = query(collection(db, 'users'));
+            const unsubscribeAll = onSnapshot(q, (querySnapshot) => {
+                const usersData: UserProfile[] = [];
+                querySnapshot.forEach((doc) => {
+                    if (doc.id === user.uid) return;
+                    const data = doc.data();
+                    usersData.push({
+                        uid: doc.id,
+                        displayName: data.displayName || 'Unnamed User',
+                        email: data.email,
+                        photoURL: data.photoURL,
+                        followers: data.followers || Math.floor(Math.random() * 1000), // mock
+                        following: data.following || Math.floor(Math.random() * 500), // mock
+                        streak: data.streak || Math.floor(Math.random() * 50), // mock
+                    });
+                });
+                setAllUsers(usersData);
+                setIsLoadingUsers(false);
+            }, (error) => {
+                console.error("Error fetching all users:", error);
+                setIsLoadingUsers(false);
+            });
+            return () => {
+                unsubscribeAll();
+                unsubUser();
+            }
+        } else {
             setIsLoadingUsers(false);
-        });
-        return () => {
-            unsubscribe();
-            unsubUser();
         }
-    }, [user]);
+    }, [user, isAuthLoading]);
 
 
     useEffect(() => {
@@ -284,13 +289,10 @@ export default function ExplorePage() {
                 location: 'Unknown Location', // Could be added from user input or geolocation
                 // createdAt will be set by the server
             };
-            const docRef = await addDoc(collection(db, 'posts'), {
+            await addDoc(collection(db, 'posts'), {
                 ...newPost,
                 createdAt: serverTimestamp()
             });
-
-            // Add the new post to the top of the feed locally
-            setFeedItems(prev => [{ ...newPost, id: docRef.id, createdAt: new Date() }, ...prev]);
 
             toast({ title: 'Success!', description: 'Your post has been shared.' });
             resetPostCreation();
@@ -391,6 +393,7 @@ export default function ExplorePage() {
                                 <CardTitle className="flex items-center gap-2"><Flame className="text-orange-500" /> Travel Streaks</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-4">
+                                {(isAuthLoading || !currentUserProfile) ? <div className="flex justify-center"><Loader2 className="animate-spin"/></div> :
                                 <div className="flex items-center justify-between p-3 rounded-lg bg-white/10">
                                     <div className="flex items-center gap-3">
                                          <Avatar className="h-10 w-10">
@@ -399,21 +402,18 @@ export default function ExplorePage() {
                                          </Avatar>
                                          <div>
                                             <p className="font-bold">Your Stats</p>
-                                            {currentUserProfile ? (
-                                                <div className="text-xs text-white/60 flex gap-3">
-                                                    <span>🔥 {currentUserProfile.streak}</span>
-                                                    <span>{currentUserProfile.followers} followers</span>
-                                                    <span>{currentUserProfile.following} following</span>
-                                                </div>
-                                            ) : (
-                                                <div className="text-xs text-white/60">Loading stats...</div>
-                                            )}
+                                            <div className="text-xs text-white/60 flex gap-3">
+                                                <span>🔥 {currentUserProfile.streak}</span>
+                                                <span>{currentUserProfile.followers} followers</span>
+                                                <span>{currentUserProfile.following} following</span>
+                                            </div>
                                          </div>
                                     </div>
                                     <Link href="/profile">
                                         <Button variant="ghost" size="sm">View</Button>
                                     </Link>
                                 </div>
+                                }
                                 <div>
                                     <h4 className="font-semibold mb-2 text-sm">Friends Leaderboard</h4>
                                     <div className="space-y-2">
@@ -496,7 +496,7 @@ export default function ExplorePage() {
                             </Card>
                         ) : (
                         <div className="space-y-6">
-                            {feedItems.map((item, index) => (
+                            {feedItems.map((item) => (
                             <Card key={item.id} className="bg-white/5 border-white/10 backdrop-blur-sm overflow-hidden">
                                 <CardContent className="p-0">
                                 <div className="flex items-center p-4">
