@@ -1,0 +1,16 @@
+{
+  "name": "roamai-functions",
+  "description": "Cloud Functions for RoamAI",
+  "version": "1.0.0",
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^12.1.1",
+    "firebase-functions": "^5.0.1",
+    "node-fetch": "^2.6.7",
+    "geolib": "^3.3.4"
+  },
+  "engines": {
+    "node": "18"
+  },
+  "private": true
+}
