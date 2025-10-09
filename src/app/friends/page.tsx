@@ -7,14 +7,12 @@ import { db } from '@/lib/firebase/client';
 import {
   collection,
   doc,
-  getDocs,
   query,
   where,
   onSnapshot,
   writeBatch,
   serverTimestamp,
   getDoc,
-  setDoc,
   deleteDoc,
 } from 'firebase/firestore';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -60,6 +58,7 @@ export default function FriendsPage() {
     if (isAuthLoading) return;
     if (!user) {
       setIsLoadingRequests(false);
+      setFriendRequests([]);
       return;
     }
     setIsLoadingRequests(true);
@@ -84,32 +83,37 @@ export default function FriendsPage() {
     if (isAuthLoading) return;
     if (!user) {
       setIsLoadingFriends(false);
+      setFriends([]);
       return;
     }
     setIsLoadingFriends(true);
     const friendsRef = collection(db, `users/${user.uid}/friends`);
     const unsubscribe = onSnapshot(friendsRef, async (snapshot) => {
-      const friendsData: UserProfile[] = [];
-      for (const docSnap of snapshot.docs) {
+      const friendPromises = snapshot.docs.map(docSnap => {
         const friendId = docSnap.id;
         const userDocRef = doc(db, 'users', friendId);
-        try {
-          const userDoc = await getDoc(userDocRef);
-          if (userDoc.exists()) {
-            const userData = userDoc.data();
-            friendsData.push({
-              uid: userDoc.id,
+        return getDoc(userDocRef);
+      });
+
+      try {
+        const friendDocs = await Promise.all(friendPromises);
+        const friendsData: UserProfile[] = friendDocs
+          .filter(doc => doc.exists())
+          .map(doc => {
+            const userData = doc.data();
+            return {
+              uid: doc.id,
               displayName: userData.displayName || 'Unnamed User',
               email: userData.email,
               photoURL: userData.photoURL,
-            });
-          }
-        } catch (error) {
-           console.error(`Failed to fetch profile for friend ${friendId}:`, error);
-        }
+            };
+          });
+        setFriends(friendsData);
+      } catch (error) {
+        console.error("Error fetching friend profiles: ", error);
+      } finally {
+        setIsLoadingFriends(false);
       }
-      setFriends(friendsData);
-      setIsLoadingFriends(false);
     }, (error) => {
       console.error("Error fetching friends list: ", error);
       setIsLoadingFriends(false);
@@ -255,3 +259,5 @@ export default function FriendsPage() {
     </>
   );
 }
+
+    

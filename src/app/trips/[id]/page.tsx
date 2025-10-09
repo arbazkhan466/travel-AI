@@ -30,7 +30,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import Link from "next/link"
 import { useAuth } from "@/hooks/use-auth";
 import { useEffect, useState } from "react";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { useParams } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -106,33 +106,29 @@ export default function TripDetailPage() {
         }
         if (!user || !id) {
             setIsLoading(false);
+            setTrip(null);
             return;
         }
 
-        async function fetchTripDetails() {
-            setIsLoading(true);
-            try {
-                const userDocRef = doc(db, "users", user!.uid);
-                const userDoc = await getDoc(userDocRef);
-                if (userDoc.exists()) {
-                    const userData = userDoc.data();
-                    const bookings = userData.bookings as Booking[] || [];
-                    const foundTrip = bookings.find(b => b.id === id);
-                    if (foundTrip) {
-                        setTrip(foundTrip);
-                    } else {
-                        setTrip(null);
-                    }
-                }
-            } catch (error) {
-                console.error("Error fetching trip details:", error);
+        setIsLoading(true);
+        const userDocRef = doc(db, "users", user.uid);
+        const unsubscribe = onSnapshot(userDocRef, (doc) => {
+            if (doc.exists()) {
+                const userData = doc.data();
+                const bookings = userData.bookings as Booking[] || [];
+                const foundTrip = bookings.find(b => b.id === id);
+                setTrip(foundTrip || null);
+            } else {
                 setTrip(null);
-            } finally {
-                setIsLoading(false);
             }
-        }
-        
-        fetchTripDetails();
+            setIsLoading(false);
+        }, (error) => {
+            console.error("Error fetching trip details:", error);
+            setTrip(null);
+            setIsLoading(false);
+        });
+
+        return () => unsubscribe();
     }, [user, id, isAuthLoading]);
 
   if (isLoading || isAuthLoading) {
@@ -207,7 +203,7 @@ export default function TripDetailPage() {
                     <CardDescription>All the places you've been and are going to.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <Image src={`https://picsum.photos/seed/${getTripLocation(trip)}/800/600`} data-ai-hint="city map" width={800} height={600} className="rounded-md" alt={`Map of ${getTripLocation(trip)}`}/>
+                    <Image src={`https://maps.googleapis.com/maps/api/staticmap?center=${encodeURIComponent(getTripLocation(trip) || 'world')}&zoom=10&size=800x600&maptype=roadmap&key=${process.env.NEXT_PUBLIC_FIREBASE_API_KEY}`} data-ai-hint="city map" width={800} height={600} className="rounded-md" alt={`Map of ${getTripLocation(trip)}`}/>
                 </CardContent>
             </Card>
             <div className="space-y-6">
@@ -282,3 +278,5 @@ export default function TripDetailPage() {
     </>
   )
 }
+
+    

@@ -17,7 +17,7 @@ import {
 import { useAuth } from "@/hooks/use-auth";
 import { useEffect, useState } from "react";
 import { getPersonalizedSuggestions } from "@/ai/flows/get-personalized-suggestions";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import type { Suggestion } from "@/ai/schemas";
 
@@ -75,78 +75,71 @@ export default function DashboardPage() {
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(true);
 
   useEffect(() => {
-    async function fetchSuggestions() {
-      // If there's no user, show generic suggestions and stop loading.
-      if (!user) {
-        setSuggestions(genericSuggestions);
-        setIsLoadingSuggestions(false);
-        return;
-      }
-      
-      // If suggestions are already loaded from a fresh cache, don't re-fetch.
-      if (suggestions.length > 0) {
-        setIsLoadingSuggestions(false);
-        return;
-      }
+    let unsubscribe: () => void = () => {};
 
+    // Wait until authentication is resolved before fetching.
+    if (isAuthLoading) {
+      return;
+    }
+
+    // Function to fetch personalized suggestions
+    async function fetchSuggestions(profile: UserProfile = {}) {
       setIsLoadingSuggestions(true);
-      let userProfile: UserProfile = {};
-
       try {
-        const userDocRef = doc(db, "users", user.uid);
-        const userDoc = await getDoc(userDocRef);
-
-        if (userDoc.exists()) {
-          const data = userDoc.data();
-          userProfile = {
-            travelStyle: data.travelStyle,
-            interests: data.interests,
-          };
-        }
-      
         const currentDate = new Date().toISOString().split('T')[0];
-        
         const result = await getPersonalizedSuggestions({
-          travelStyle: userProfile.travelStyle || 'any',
-          interests: userProfile.interests || 'anything',
+          travelStyle: profile.travelStyle || 'any',
+          interests: profile.interests || 'anything',
           currentLocation: 'Mysore, India', // Placeholder for demonstration
           currentDate: currentDate
         });
-
+        
         if (result.suggestions && result.suggestions.length > 0) {
-            setSuggestions(result.suggestions);
-            if (typeof window !== 'undefined') {
-              localStorage.setItem('dashboard_suggestions', JSON.stringify({ data: result.suggestions, timestamp: Date.now() }));
-            }
+          setSuggestions(result.suggestions);
+          if (typeof window !== 'undefined') {
+            localStorage.setItem('dashboard_suggestions', JSON.stringify({ data: result.suggestions, timestamp: Date.now() }));
+          }
         } else {
-            setSuggestions(genericSuggestions);
+          setSuggestions(genericSuggestions);
         }
-
       } catch (error) {
-          console.error("Failed to fetch personalized suggestions:", error);
-          // Fallback to generic suggestions on any error (including offline)
-          setSuggestions(genericSuggestions);
+        console.error("Failed to fetch personalized suggestions:", error);
+        setSuggestions(genericSuggestions);
       } finally {
-          setIsLoadingSuggestions(false);
+        setIsLoadingSuggestions(false);
       }
     }
 
-    // Wait until authentication is resolved before fetching.
-    if (!isAuthLoading) {
-      // Only refetch if navigator is online, otherwise rely on initial state (cache or empty)
-      if (navigator.onLine) {
-          fetchSuggestions();
-      } else if (suggestions.length === 0) {
-          // If offline and no cache, show generic suggestions
+    if (user) {
+      // If suggestions are already loaded from a fresh cache, don't re-fetch.
+      if (suggestions.length > 0) {
+        setIsLoadingSuggestions(false);
+      }
+
+      const userDocRef = doc(db, "users", user.uid);
+      unsubscribe = onSnapshot(userDocRef, (doc) => {
+        const userProfile = doc.data() as UserProfile;
+        // Only fetch suggestions if we are online and don't have fresh cached suggestions
+        if (navigator.onLine && suggestions.length === 0) {
+          fetchSuggestions(userProfile);
+        }
+      }, (error) => {
+        console.error("Error with user snapshot:", error);
+        // Fallback if snapshot fails (e.g. offline on first load)
+        if (suggestions.length === 0) {
           setSuggestions(genericSuggestions);
-          setIsLoadingSuggestions(false);
-      } else {
-          // If offline but we have cached suggestions, just stop loading
-          setIsLoadingSuggestions(false);
-      }
+        }
+        setIsLoadingSuggestions(false);
+      });
+
+    } else {
+      // No user, show generic suggestions
+      setSuggestions(genericSuggestions);
+      setIsLoadingSuggestions(false);
     }
 
-  }, [user, isAuthLoading, suggestions.length]);
+    return () => unsubscribe();
+  }, [user, isAuthLoading]);
 
   return (
     <>
@@ -233,3 +226,5 @@ export default function DashboardPage() {
     </>
   )
 }
+
+    
