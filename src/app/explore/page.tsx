@@ -13,7 +13,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { generatePostCaption, GeneratePostCaptionInput } from '@/ai/flows/generate-post-caption';
+import { generatePostCaption } from '@/ai/flows/generate-post-caption';
 import { db } from '@/lib/firebase/client';
 import { collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, doc, setDoc } from "firebase/firestore";
 import { useAuth } from '@/hooks/use-auth';
@@ -177,7 +177,7 @@ export default function ExplorePage() {
 
 
     useEffect(() => {
-        if (postStep === 'capture') {
+        if (postStep === 'capture' && isCreatePostOpen) {
             const getCameraPermission = async () => {
               try {
                 const stream = await navigator.mediaDevices.getUserMedia({video: true});
@@ -204,7 +204,7 @@ export default function ExplorePage() {
                 videoRef.current.srcObject = null;
             }
         }
-    }, [postStep, toast]);
+    }, [postStep, isCreatePostOpen, toast]);
 
     const handleSearch = (event: React.ChangeEvent<HTMLInputElement>) => {
         const term = event.target.value;
@@ -216,7 +216,7 @@ export default function ExplorePage() {
         setIsLoadingUsers(true);
         const results = allUsers.filter(u => 
             u.displayName.toLowerCase().includes(term.toLowerCase()) ||
-            u.email.toLowerCase().includes(term.toLowerCase())
+            (u.email && u.email.toLowerCase().includes(term.toLowerCase()))
         );
         setFilteredUsers(results);
         setIsLoadingUsers(false);
@@ -287,7 +287,6 @@ export default function ExplorePage() {
                 likes: 0,
                 comments: 0,
                 location: 'Unknown Location', // Could be added from user input or geolocation
-                // createdAt will be set by the server
             };
             await addDoc(collection(db, 'posts'), {
                 ...newPost,
@@ -627,7 +626,7 @@ export default function ExplorePage() {
           </TabsContent>
         </Tabs>
         
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50">
+        <div className="fixed bottom-6 right-6 z-50">
            <Dialog open={isCreatePostOpen} onOpenChange={(isOpen) => { if(!isOpen) resetPostCreation()}}>
               <DialogTrigger asChild>
                   <Button size="lg" className="rounded-full h-16 w-16 bg-primary shadow-lg shadow-primary/50 hover:bg-primary/90 flex items-center justify-center">
@@ -661,7 +660,7 @@ export default function ExplorePage() {
                 {postStep === 'capture' && (
                     <div className="py-4 space-y-4">
                         <div className="relative w-full aspect-video bg-black rounded-md overflow-hidden flex items-center justify-center">
-                            <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted />
+                            <video ref={videoRef} className="w-full aspect-video rounded-md" autoPlay muted />
                             <canvas ref={canvasRef} className="hidden" />
                             {hasCameraPermission === false && (
                                 <Alert variant="destructive">
@@ -714,5 +713,3 @@ export default function ExplorePage() {
     </>
   );
 }
-
-    

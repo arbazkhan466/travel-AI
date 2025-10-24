@@ -7,7 +7,7 @@ import type {User} from 'firebase/auth';
 import {onAuthStateChanged} from 'firebase/auth';
 import {auth, db} from '@/lib/firebase/client';
 import {Loader2} from 'lucide-react';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 
 interface AuthContextType {
   user: User | null;
@@ -26,16 +26,14 @@ export const AuthProvider = ({children}: {children: React.ReactNode}) => {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
-        // Pre-emptively fetch user document to cache it for offline access.
-        // This helps prevent "client is offline" errors for subsequent reads.
-        try {
-          const userDocRef = doc(db, 'users', user.uid);
-          await getDoc(userDocRef);
-        } catch (error) {
-          // We can console.log here, but we don't want to block the UI
-          // if this fails. The components themselves will handle fetch errors.
-          console.warn("Could not pre-fetch user data for offline use:", error);
-        }
+        // Use onSnapshot to listen for real-time profile updates
+        const userDocRef = doc(db, 'users', user.uid);
+        onSnapshot(userDocRef, (doc) => {
+            // This will update the user state in real-time
+            // but for auth purposes, we just need to set the initial user
+        }, (error) => {
+            console.warn("Could not attach listener for user data:", error);
+        });
       }
       setUser(user);
       setIsLoading(false);
