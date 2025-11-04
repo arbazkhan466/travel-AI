@@ -2,7 +2,7 @@
 // src/hooks/use-auth.tsx
 'use client';
 
-import {createContext, useContext, useEffect, useState} from 'react';
+import {createContext, useContext, useEffect, useState, useCallback} from 'react';
 import type {User} from 'firebase/auth';
 import {onAuthStateChanged} from 'firebase/auth';
 import {auth, db} from '@/lib/firebase/client';
@@ -28,28 +28,26 @@ export const AuthProvider = ({children}: {children: React.ReactNode}) => {
       setIsLoading(true);
       if (user) {
         const userDocRef = doc(db, 'users', user.uid);
-        const userDocSnap = await getDoc(userDocRef);
-
-        if (!userDocSnap.exists()) {
-          // If the user doc doesn't exist, create it.
-          // This is a fallback for users created before the signup flow was fixed.
-          try {
-            await setDoc(userDocRef, {
-              displayName: user.displayName,
-              email: user.email,
-              photoURL: user.photoURL,
-              createdAt: new Date().toISOString(),
-            });
-          } catch (error) {
-            console.error("Failed to create user document on login:", error);
-          }
-        }
         
         // Use onSnapshot to listen for real-time profile updates
-        const unsubSnapshot = onSnapshot(userDocRef, (doc) => {
-            // This listener keeps the app's data fresh but we don't need to do anything here.
+        const unsubSnapshot = onSnapshot(userDocRef, async (docSnap) => {
+            if (!docSnap.exists()) {
+              // This is a fallback for users created before the signup flow was fixed
+              // or for Google Sign-In users on their first login.
+              try {
+                await setDoc(userDocRef, {
+                  displayName: user.displayName,
+                  email: user.email,
+                  photoURL: user.photoURL,
+                  createdAt: new Date().toISOString(),
+                });
+                console.log("User document created on the fly.");
+              } catch (error) {
+                console.error("Failed to create user document on login:", error);
+              }
+            }
         }, (error) => {
-            console.warn("Could not attach listener for user data:", error);
+            console.error("Could not attach listener for user data:", error);
         });
 
       }
