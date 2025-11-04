@@ -60,6 +60,15 @@ export default function LoginPage() {
               Enter your email below to login to your account
             </p>
           </div>
+          <Card className="bg-muted/50">
+            <CardHeader>
+              <CardTitle className="text-sm font-medium text-center">Demo Account</CardTitle>
+            </CardHeader>
+            <CardContent className="text-xs text-center space-y-1">
+              <p>Email: <span className="font-semibold">demo@example.com</span></p>
+              <p>Password: <span className="font-semibold">password</span></p>
+            </CardContent>
+          </Card>
           <form onSubmit={handleLogin} className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="email">Email</Label>
@@ -68,6 +77,7 @@ export default function LoginPage() {
                 name="email"
                 type="email"
                 placeholder="m@example.com"
+                defaultValue="demo@example.com"
                 required
               />
             </div>
@@ -81,7 +91,7 @@ export default function LoginPage() {
                   Forgot your password?
                 </Link>
               </div>
-              <Input id="password" name="password" type="password" required />
+              <Input id="password" name="password" type="password" defaultValue="password" required />
             </div>
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
