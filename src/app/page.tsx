@@ -21,6 +21,7 @@ import { auth, db } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { Separator } from '@/components/ui/separator';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -100,11 +101,18 @@ export default function LoginPage() {
           </div>
           <Card className="bg-muted/50">
             <CardHeader>
-              <CardTitle className="text-sm font-medium text-center">Demo Account</CardTitle>
+              <CardTitle className="text-sm font-medium text-center">Demo Accounts</CardTitle>
             </CardHeader>
-            <CardContent className="text-xs text-center space-y-1">
-              <p>Email: <span className="font-semibold">demo@example.com</span></p>
-              <p>Password: <span className="font-semibold">password</span></p>
+            <CardContent className="text-xs text-center space-y-2">
+              <div className="space-y-1">
+                <p>Email: <span className="font-semibold">demo@example.com</span></p>
+                <p>Password: <span className="font-semibold">password</span></p>
+              </div>
+              <Separator />
+              <div className="space-y-1">
+                 <p>Email: <span className="font-semibold">test@example.com</span></p>
+                <p>Password: <span className="font-semibold">password123</span></p>
+              </div>
             </CardContent>
           </Card>
           <form onSubmit={handleLogin} className="grid gap-4">
