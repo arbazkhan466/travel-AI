@@ -21,6 +21,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { useAuth } from "@/hooks/use-auth.tsx";
 import { db } from "@/lib/firebase/client";
 import { doc, updateDoc, arrayUnion, setDoc, getDoc } from "firebase/firestore";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 const bookingCategories = [
   { name: 'Flights', icon: Plane, content: 'flight' },
@@ -178,59 +180,68 @@ export default function BookingsPage() {
     
     const handlePayment = async () => {
         if (!selectedBooking || !user) {
-            toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to book.' });
-            return;
-        };
+          toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to book.' });
+          return;
+        }
         setIsProcessingPayment(true);
-        
+    
         // Simulate payment processing
         await new Promise(resolve => setTimeout(resolve, 2000));
-        
-        try {
-            const userDocRef = doc(db, "users", user.uid);
-            
-            // Create a booking object to save
-            const bookingData = {
-                id: `booking_${Date.now()}`,
-                type: activeTab,
-                details: selectedBooking,
-                bookingDate: new Date().toISOString(),
-                status: 'Confirmed'
-            };
-
-            // Ensure the user document exists before trying to update it
-            const userDoc = await getDoc(userDocRef);
-            if (!userDoc.exists()) {
-                await setDoc(userDocRef, { bookings: [bookingData] });
-            } else {
-                await updateDoc(userDocRef, {
-                    bookings: arrayUnion(bookingData)
-                });
-            }
-
-            let itemName = getBookingName(selectedBooking);
-
+    
+        const userDocRef = doc(db, 'users', user.uid);
+        const bookingData = {
+          id: `booking_${Date.now()}`,
+          type: activeTab,
+          details: selectedBooking,
+          bookingDate: new Date().toISOString(),
+          status: 'Confirmed',
+        };
+    
+        const userDoc = await getDoc(userDocRef);
+    
+        const writePromise = userDoc.exists()
+          ? updateDoc(userDocRef, { bookings: arrayUnion(bookingData) })
+          : setDoc(userDocRef, { bookings: [bookingData] });
+    
+        writePromise
+          .then(() => {
+            const itemName = getBookingName(selectedBooking);
             toast({
-                title: 'Booking Confirmed!',
-                description: (
-                    <div className="flex items-center gap-2">
-                        <CheckCircle className="h-5 w-5 text-green-500" />
-                        <span>Your booking for {itemName} is confirmed.</span>
-                    </div>
-                ),
+              title: 'Booking Confirmed!',
+              description: (
+                <div className="flex items-center gap-2">
+                  <CheckCircle className="h-5 w-5 text-green-500" />
+                  <span>Your booking for {itemName} is confirmed.</span>
+                </div>
+              ),
             });
-        } catch (error) {
-             console.error("Failed to save booking:", error);
+          })
+          .catch(async (serverError) => {
+            // This is the new, structured error handling.
+            const operation = userDoc.exists() ? 'update' : 'create';
+            const payload = userDoc.exists() ? { bookings: arrayUnion(bookingData) } : { bookings: [bookingData] };
+
+            const permissionError = new FirestorePermissionError({
+              path: userDocRef.path,
+              operation: operation,
+              requestResourceData: payload,
+            });
+            
+            // Emit the rich error for the global listener to catch.
+            errorEmitter.emit('permission-error', permissionError);
+
+            // You can still show a generic toast to the user if you wish, but the detailed error is now being handled.
              toast({
                 variant: 'destructive',
                 title: 'Booking Failed',
-                description: 'Could not save your booking. Please try again.',
+                description: 'Could not save your booking due to a permission error.',
             });
-        } finally {
+          })
+          .finally(() => {
             setIsProcessingPayment(false);
             setIsPaymentDialogOpen(false);
-        }
-    }
+          });
+      };
     
     const getBookingName = (item: BookingItem | null) => {
         if (!item) return '';
@@ -659,3 +670,5 @@ export default function BookingsPage() {
     </>
   );
 }
+
+    
