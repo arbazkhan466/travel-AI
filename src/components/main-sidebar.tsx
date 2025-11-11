@@ -35,7 +35,7 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
   const { user } = useAuth();
 
   const navItems = [
-    { href: '/', label: 'Home', icon: LayoutDashboard },
+    { href: '/dashboard', label: 'Home', icon: LayoutDashboard },
     { href: '/plan', label: 'Plan a Trip', icon: Plane },
     { href: '/trips', label: 'My Trips', icon: Map },
     { href: '/bookings', label: 'Bookings', icon: Ticket },

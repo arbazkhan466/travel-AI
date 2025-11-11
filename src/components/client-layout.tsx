@@ -61,7 +61,7 @@ function MainLayout({ children }: { children: React.ReactNode }) {
 
   const handleLogout = async () => {
     await signOut(auth);
-    router.push('/signup');
+    router.push('/');
   };
 
   return (
@@ -177,7 +177,7 @@ function MainLayout({ children }: { children: React.ReactNode }) {
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const noUiRoutes = ['/signup'];
+  const noUiRoutes = ['/', '/signup'];
   const showUi = !noUiRoutes.includes(pathname);
 
   return (

@@ -1,228 +1,200 @@
 
 'use client';
 
-import Link from "next/link"
-import Image from "next/image"
-import { ArrowUpRight, Plane, Loader2 } from "lucide-react"
-
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import Image from 'next/image';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
-} from "@/components/ui/card"
-import { useAuth } from "@/hooks/use-auth";
-import { useEffect, useState } from "react";
-import { getPersonalizedSuggestions } from "@/ai/flows/get-personalized-suggestions";
-import { doc, onSnapshot } from "firebase/firestore";
-import { db } from "@/lib/firebase/client";
-import type { Suggestion } from "@/ai/schemas";
+} from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Logo } from '@/components/icons';
+import {
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  GoogleAuthProvider,
+} from 'firebase/auth';
+import { auth, db } from '@/lib/firebase/client';
+import { useToast } from '@/hooks/use-toast';
+import { Loader2 } from 'lucide-react';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 
-interface UserProfile {
-    travelStyle?: string;
-    interests?: string;
-}
+export default function LoginPage() {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
-const genericSuggestions: Suggestion[] = [
-    {
-      title: "Mysore Dasara Festival",
-      description: "Experience the world-famous Dasara festival in Mysore. A spectacular procession of elephants, music, and culture.",
-      imageUrl: "https://picsum.photos/seed/dasara/600/400",
-      aiHint: "indian festival",
-      tag: "Festival",
-    },
-    {
-      title: "Oktoberfest in Munich",
-      description: "Join the world's largest beer festival. Enjoy traditional Bavarian music, food, and of course, beer.",
-      imageUrl: "https://picsum.photos/seed/oktoberfest/600/400",
-      aiHint: "beer festival",
-      tag: "Event",
-    },
-    {
-      title: "Cherry Blossoms in Kyoto",
-      description: "Witness the stunning beauty of cherry blossoms in full bloom. A magical experience in Japan's ancient capital.",
-      imageUrl: "https://picsum.photos/seed/kyoto-cherry/600/400",
-      aiHint: "cherry blossom",
-      tag: "Seasonal",
-    },
-];
+  const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setIsLoading(true);
+    const formData = new FormData(event.currentTarget);
+    const email = formData.get('email') as string;
+    const password = formData.get('password') as string;
 
-const getInitialSuggestions = (): Suggestion[] => {
     try {
-      if (typeof window !== 'undefined') {
-        const cached = localStorage.getItem('dashboard_suggestions');
-        if (cached) {
-            const { data, timestamp } = JSON.parse(cached);
-            // Use cache if less than an hour old
-            if (Date.now() - timestamp < 3600000) {
-                return data;
-            }
-        }
+      await signInWithEmailAndPassword(auth, email, password);
+      router.push('/dashboard');
+    } catch (error: any) {
+      console.error(error);
+      let description = 'An unexpected error occurred. Please try again.';
+      if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
+        description = 'Invalid email or password. Please check your credentials or sign up.';
       }
-    } catch (error) {
-        console.error("Could not read suggestions from localStorage", error);
-    }
-    return [];
-};
-
-
-export default function DashboardPage() {
-  const { user, isLoading: isAuthLoading } = useAuth();
-  const [suggestions, setSuggestions] = useState<Suggestion[]>(getInitialSuggestions);
-  const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(true);
-
-  useEffect(() => {
-    let unsubscribe: () => void = () => {};
-
-    // Wait until authentication is resolved before fetching.
-    if (isAuthLoading) {
-      return;
-    }
-
-    // Function to fetch personalized suggestions
-    async function fetchSuggestions(profile: UserProfile = {}) {
-      setIsLoadingSuggestions(true);
-      try {
-        const currentDate = new Date().toISOString().split('T')[0];
-        const result = await getPersonalizedSuggestions({
-          travelStyle: profile.travelStyle || 'any',
-          interests: profile.interests || 'anything',
-          currentLocation: 'Mysore, India', // Placeholder for demonstration
-          currentDate: currentDate
-        });
-        
-        if (result.suggestions && result.suggestions.length > 0) {
-          setSuggestions(result.suggestions);
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('dashboard_suggestions', JSON.stringify({ data: result.suggestions, timestamp: Date.now() }));
-          }
-        } else {
-          setSuggestions(genericSuggestions);
-        }
-      } catch (error) {
-        console.error("Failed to fetch personalized suggestions:", error);
-        setSuggestions(genericSuggestions);
-      } finally {
-        setIsLoadingSuggestions(false);
-      }
-    }
-
-    if (user) {
-      // If suggestions are already loaded from a fresh cache, don't re-fetch.
-      if (suggestions.length > 0) {
-        setIsLoadingSuggestions(false);
-      }
-
-      const userDocRef = doc(db, "users", user.uid);
-      unsubscribe = onSnapshot(userDocRef, (doc) => {
-        const userProfile = doc.data() as UserProfile;
-        // Only fetch suggestions if we are online and don't have fresh cached suggestions
-        if (navigator.onLine && suggestions.length === 0) {
-          fetchSuggestions(userProfile);
-        }
-      }, (error) => {
-        console.error("Error with user snapshot:", error);
-        // Fallback if snapshot fails (e.g. offline on first load)
-        if (suggestions.length === 0) {
-          setSuggestions(genericSuggestions);
-        }
-        setIsLoadingSuggestions(false);
+      toast({
+        variant: 'destructive',
+        title: 'Login Failed',
+        description: description,
       });
-
-    } else {
-      // No user, show generic suggestions
-      setSuggestions(genericSuggestions);
-      setIsLoadingSuggestions(false);
+    } finally {
+      setIsLoading(false);
     }
+  };
 
-    return () => unsubscribe();
-  }, [user, isAuthLoading]);
+  const handleGoogleLogin = async () => {
+    setIsGoogleLoading(true);
+    const provider = new GoogleAuthProvider();
+    try {
+      const result = await signInWithPopup(auth, provider);
+      const user = result.user;
+
+      const userDocRef = doc(db, 'users', user.uid);
+      const userDocSnap = await getDoc(userDocRef);
+
+      if (!userDocSnap.exists()) {
+        await setDoc(userDocRef, {
+          displayName: user.displayName,
+          email: user.email,
+          photoURL: user.photoURL,
+          createdAt: new Date().toISOString(),
+        });
+      }
+
+      router.push('/dashboard');
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Google Login Failed',
+        description: error.message,
+      });
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  };
 
   return (
-    <>
-      <div className="flex items-center">
-        <div className="flex-1">
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight font-headline">
-            Welcome back, {user?.displayName || 'Traveler'}!
-          </h1>
-          <p className="text-muted-foreground">
-            Here&apos;s your launchpad for your next great adventure.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-            <Link href="/plan">
-                <Button>
-                    <Plane className="mr-2 h-4 w-4" /> Plan a New Trip
-                </Button>
-            </Link>
-        </div>
-      </div>
-      <div className="flex flex-col gap-6">
-        <section>
-          <h2 className="text-xl font-semibold tracking-tight font-headline mb-4">Smart Suggestions</h2>
-          {isLoadingSuggestions ? (
-             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {[...Array(3)].map((_, i) => (
-                    <Card key={i}>
-                        <CardContent className="p-6 space-y-4">
-                           <div className="aspect-video w-full bg-muted rounded-md animate-pulse"></div>
-                           <div className="space-y-2">
-                               <div className="h-6 w-3/4 bg-muted rounded-md animate-pulse"></div>
-                               <div className="h-4 w-full bg-muted rounded-md animate-pulse"></div>
-                               <div className="h-4 w-5/6 bg-muted rounded-md animate-pulse"></div>
-                           </div>
-                        </CardContent>
-                    </Card>
-                ))}
+    <div className="w-full min-h-screen lg:grid lg:grid-cols-2">
+      <div className="flex items-center justify-center py-12">
+        <div className="mx-auto grid w-[350px] gap-6">
+          <div className="grid gap-2 text-center">
+            <div className="flex justify-center items-center gap-2 mb-4">
+              <Logo className="h-8 w-8 text-primary" />
+              <h1 className="text-3xl font-bold font-headline">RoamAI</h1>
             </div>
-          ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {suggestions.map((trip, index) => (
-              <Card key={index} className="overflow-hidden group">
-                <div className="relative h-48 w-full">
-                  <Image src={trip.imageUrl} alt={trip.title} fill objectFit="cover" data-ai-hint={trip.aiHint} />
-                  <Badge variant="default" className="absolute top-3 right-3 bg-accent text-accent-foreground">{trip.tag}</Badge>
-                </div>
-                <CardHeader>
-                  <CardTitle className="font-headline">{trip.title}</CardTitle>
-                  <CardDescription>{trip.description}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Button variant="outline" size="sm" className="w-full">
-                    Explore
-                    <ArrowUpRight className="ml-2 h-4 w-4" />
-                  </Button>
-                </CardContent>
-              </Card>
-            ))}
+            <p className="text-balance text-muted-foreground">
+              Enter your email below to login to your account
+            </p>
           </div>
-          )}
-        </section>
+          <form onSubmit={handleLogin} className="grid gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                name="email"
+                type="email"
+                placeholder="m@example.com"
+                required
+                defaultValue="demo@example.com"
+              />
+            </div>
+            <div className="grid gap-2">
+              <div className="flex items-center">
+                <Label htmlFor="password">Password</Label>
+                <Link
+                  href="#"
+                  className="ml-auto inline-block text-sm underline"
+                >
+                  Forgot your password?
+                </Link>
+              </div>
+              <Input id="password" name="password" type="password" required defaultValue="password" />
+            </div>
+            <Button type="submit" className="w-full" disabled={isLoading || isGoogleLoading}>
+              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Login
+            </Button>
+            <Button variant="outline" className="w-full" type="button" onClick={handleGoogleLogin} disabled={isLoading || isGoogleLoading}>
+              {isGoogleLoading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <svg
+                  className="mr-2 h-4 w-4"
+                  aria-hidden="true"
+                  focusable="false"
+                  data-prefix="fab"
+                  data-icon="google"
+                  role="img"
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 488 512"
+                >
+                  <path
+                    fill="currentColor"
+                    d="M488 261.8C488 403.3 381.5 504 248 504 110.8 504 0 393.2 0 256S110.8 8 248 8c66.8 0 126 21.5 173.5 58.5l-65.2 65.2c-21.5-20.5-52.4-32.5-88.3-32.5-68.5 0-124.2 55.7-124.2 124.2s55.7 124.2 124.2 124.2c76.3 0 102.7-56.5 106-82.5H248v-65.5h239.2c1.2 12.8 2.8 25.5 2.8 38.5z"
+                  ></path>
+                </svg>
+              )}
+              Login with Google
+            </Button>
+          </form>
 
-        <section>
-          <h2 className="text-xl font-semibold tracking-tight font-headline mb-4">Recent Activity</h2>
-            <Card>
-                <CardHeader>
-                    <CardTitle>Your Last Trip: Parisian Dreams</CardTitle>
-                    <CardDescription>You've completed 8/10 challenges and earned 2 new badges!</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-sm text-muted-foreground mb-4">Ready to see your summary or plan what's next?</p>
-                     <div className="flex gap-2">
-                        <Link href="/trips/1">
-                            <Button variant="secondary">View Trip Summary</Button>
-                        </Link>
-                        <Link href="/plan">
-                            <Button>Plan Again</Button>
-                        </Link>
-                    </div>
-                </CardContent>
-            </Card>
-        </section>
+          <Card className="mt-4">
+             <CardHeader>
+                <CardTitle className="text-lg">Demo Account</CardTitle>
+                 <CardDescription>
+                   Use these credentials to explore the app.
+                </CardDescription>
+             </CardHeader>
+             <CardContent className="text-sm">
+                <p><strong>Email:</strong> demo@example.com</p>
+                <p><strong>Password:</strong> password</p>
+             </CardContent>
+          </Card>
+
+          <div className="mt-4 text-center text-sm">
+            Don&apos;t have an account?{' '}
+            <Link href="/signup" className="underline">
+              Sign up
+            </Link>
+          </div>
+        </div>
       </div>
-    </>
-  )
+      <div className="hidden bg-muted lg:block relative">
+        <Image
+          src="https://picsum.photos/1200/900?travel"
+          alt="Image"
+          width="1200"
+          height="900"
+          data-ai-hint="travel background"
+          className="h-full w-full object-cover dark:brightness-[0.3]"
+        />
+        <div className="absolute top-8 left-8 right-8 p-6 bg-black/50 backdrop-blur-sm rounded-lg">
+          <blockquote className="space-y-2 text-white">
+            <p className="text-lg font-headline">
+              &ldquo;This platform made planning our family trip to Japan a
+              breeze. The AI itinerary was spot on!&rdquo;
+            </p>
+            <footer className="text-sm">Sofia Davis</footer>
+          </blockquote>
+        </div>
+      </div>
+    </div>
+  );
 }
