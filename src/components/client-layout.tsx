@@ -167,7 +167,7 @@ function MainLayout({ children }: { children: React.ReactNode }) {
             </DropdownMenu>
           </header>
           <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-background">
-            {children}
+            <div className="container mx-auto px-0">{children}</div>
           </main>
         </div>
       </div>
