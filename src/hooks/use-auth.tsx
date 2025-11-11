@@ -8,6 +8,9 @@ import {onAuthStateChanged} from 'firebase/auth';
 import {auth, db} from '@/lib/firebase/client';
 import {Loader2} from 'lucide-react';
 import { doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
+
 
 interface AuthContextType {
   user: User | null;
@@ -34,17 +37,21 @@ export const AuthProvider = ({children}: {children: React.ReactNode}) => {
             if (!docSnap.exists()) {
               // This is a fallback for users created before the signup flow was fixed
               // or for Google Sign-In users on their first login.
-              try {
-                await setDoc(userDocRef, {
+              const userData = {
                   displayName: user.displayName,
                   email: user.email,
                   photoURL: user.photoURL,
                   createdAt: new Date().toISOString(),
+              };
+              setDoc(userDocRef, userData)
+                .catch((serverError) => {
+                    const permissionError = new FirestorePermissionError({
+                      path: userDocRef.path,
+                      operation: 'create',
+                      requestResourceData: userData,
+                    });
+                    errorEmitter.emit('permission-error', permissionError);
                 });
-                console.log("User document created on the fly.");
-              } catch (error) {
-                console.error("Failed to create user document on login:", error);
-              }
             }
         }, (error) => {
             console.error("Could not attach listener for user data:", error);

@@ -21,6 +21,8 @@ import { auth, db } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2 } from 'lucide-react';
 import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -55,14 +57,26 @@ export default function SignupPage() {
 
       // Create user document in Firestore
       const userDocRef = doc(db, "users", user.uid);
-      await setDoc(userDocRef, {
+      const userData = {
         displayName: fullName,
         email: user.email,
         photoURL: user.photoURL,
         createdAt: new Date().toISOString(),
-      });
-      
-      router.push('/');
+      };
+
+      setDoc(userDocRef, userData)
+        .then(() => {
+          router.push('/');
+        })
+        .catch((serverError) => {
+          const permissionError = new FirestorePermissionError({
+            path: userDocRef.path,
+            operation: 'create',
+            requestResourceData: userData,
+          });
+          errorEmitter.emit('permission-error', permissionError);
+        });
+
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -70,7 +84,7 @@ export default function SignupPage() {
         description: error.message,
       });
     } finally {
-      setIsLoading(false);
+      // Don't set loading to false here, as the setDoc is async and will navigate
     }
   };
 
@@ -85,22 +99,35 @@ export default function SignupPage() {
       const userDocSnap = await getDoc(userDocRef);
 
       if (!userDocSnap.exists()) {
-        await setDoc(userDocRef, {
+        const userData = {
           displayName: user.displayName,
           email: user.email,
           photoURL: user.photoURL,
           createdAt: new Date().toISOString(),
-        });
+        };
+        setDoc(userDocRef, userData)
+          .then(() => {
+             router.push('/');
+          })
+          .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+              path: userDocRef.path,
+              operation: 'create',
+              requestResourceData: userData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            setIsGoogleLoading(false);
+          });
+      } else {
+         router.push('/');
       }
       
-      router.push('/');
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Google Sign-up Failed',
         description: error.message,
       });
-    } finally {
       setIsGoogleLoading(false);
     }
   };
