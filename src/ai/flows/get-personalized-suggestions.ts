@@ -47,7 +47,9 @@ User's Interests: {{{interests}}}
 User's Current Location: {{{currentLocation}}}
 Current Date: {{{currentDate}}}
 
-For each suggestion, provide a title, description, a picsum.photos URL for a relevant image, a two-word AI hint for the image, and a descriptive tag (e.g., 'Festival', 'Event', 'Seasonal'). Ensure the image URLs are dynamic and seeded differently for each suggestion.`,
+For each suggestion, provide a title, a short description, and a tag (e.g., 'Festival', 'Event', 'Seasonal').
+Most importantly, you MUST provide a valid, well-formed image URL from picsum.photos using the format 'https://picsum.photos/seed/your_seed/600/400'. The URL must be a non-empty string.
+Also provide a two-word AI hint for the image.`,
 });
 
 const getPersonalizedSuggestionsFlow = ai.defineFlow(
@@ -64,4 +66,5 @@ const getPersonalizedSuggestionsFlow = ai.defineFlow(
     return output;
   }
 );
+
 
