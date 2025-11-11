@@ -35,7 +35,7 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
   const { user } = useAuth();
 
   const navItems = [
-    { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { href: '/', label: 'Home', icon: LayoutDashboard },
     { href: '/plan', label: 'Plan a Trip', icon: Plane },
     { href: '/trips', label: 'My Trips', icon: Map },
     { href: '/bookings', label: 'Bookings', icon: Ticket },
@@ -74,7 +74,7 @@ export function MainSidebar({ isMobile = false }: MainSidebarProps) {
   return (
     <div className="flex h-full max-h-screen flex-col gap-2">
       <div className="flex h-14 items-center border-b px-4 lg:h-[60px] lg:px-6">
-        <Link href="/dashboard" className="flex items-center gap-2 font-semibold font-headline">
+        <Link href="/" className="flex items-center gap-2 font-semibold font-headline">
           <Logo className="h-6 w-6 text-primary" />
           <span className="">RoamAI</span>
         </Link>

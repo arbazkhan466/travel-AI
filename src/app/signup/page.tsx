@@ -62,7 +62,7 @@ export default function SignupPage() {
         createdAt: new Date().toISOString(),
       });
       
-      router.push('/dashboard');
+      router.push('/');
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -93,7 +93,7 @@ export default function SignupPage() {
         });
       }
       
-      router.push('/dashboard');
+      router.push('/');
     } catch (error: any) {
       toast({
         variant: 'destructive',
