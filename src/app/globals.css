@@ -56,6 +56,9 @@
   body {
     @apply bg-background text-foreground;
   }
+  .auth-bg {
+    @apply bg-gradient-to-br from-[#0f2027] via-[#203a43] to-[#2c5364];
+  }
   .explore-bg {
     @apply bg-gradient-to-br from-[#6A5ACD] via-[#9370DB] to-[#FFB6C1];
   }

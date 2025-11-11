@@ -1,81 +1,15 @@
-/**
- * @fileoverview Firestore Security Rules for the Travel Itinerary App.
- *
- * Core Philosophy:
- * This ruleset enforces a strict user-ownership model.  Each user can only
- * access their own profile and itineraries.  It prioritizes security and
- * simplicity, leveraging Firestore's hierarchical structure for authorization.
- *
- * Data Structure:
- * - `/users/{userId}`: Stores user profile information.  The `userId` must
- *   match the Firebase Auth UID.
- * - `/users/{userId}/itineraries/{itineraryId}`: Stores itineraries for a
- *   specific user. The `userId` segment in the path enforces ownership.
- *
- * Key Security Decisions:
- * - User listing is disallowed to protect privacy.
- * - The `userProfileId` field on the `Itinerary` is technically redundant
- *   because of the path-based ownership, but is kept for potential future
- *   cross-collection queries (which would require more complex security rules).
- * - Write operations are strictly controlled based on ownership.
- *
- * Denormalization for Authorization:
- * - The `itinerary.userProfileId` field is denormalized.  While the path
- *   already implies ownership, this field could be used for queries across
- *   all itineraries.  However, such queries would need careful security
- *   rules to prevent unauthorized access.
- */
+
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    /**
-     * @description Protects the /users collection.
-     * @path /users/{userId}
-     * @allow (create) - User with UID 'user_abc' can create their own profile document at /users/user_abc.
-     * @allow (get, update, delete) - User with UID 'user_abc' can read, update, and delete their own profile document at /users/user_abc.
-     * @deny (create) - User with UID 'user_xyz' cannot create a profile document at /users/user_abc.
-     * @deny (list) - No one can list all user documents.
-     * @principle Enforces document ownership; only the user can create, read, update, or delete their profile.  Disallows listing all users.
-     */
     match /users/{userId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-      }
-
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
-      allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isOwner(userId) && request.resource.data.id == userId && request.auth.uid == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-      allow delete: if isExistingOwner(userId);
+      // Only the authenticated user can read or write their own document.
+      allow read, write: if request.auth != null && request.auth.uid == userId;
     }
 
-    /**
-     * @description Protects the /users/{userId}/itineraries collection.
-     * @path /users/{userId}/itineraries/{itineraryId}
-     * @allow (create) - User with UID 'user_abc' can create an itinerary under /users/user_abc/itineraries/itinerary_123.
-     * @allow (get, update, delete) - User with UID 'user_abc' can read, update, and delete their own itinerary under /users/user_abc/itineraries/itinerary_123.
-     * @deny (create) - User with UID 'user_xyz' cannot create an itinerary under /users/user_abc/itineraries/itinerary_123.
-     * @allow (list) - User with UID 'user_abc' can list itineraries under /users/user_abc/itineraries.
-     * @principle Enforces ownership of itineraries via path; users can only manage their own itineraries.
-     */
     match /users/{userId}/itineraries/{itineraryId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-      }
-
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-      allow get: if isOwner(userId);
-      allow list: if isOwner(userId);
-      allow create: if isOwner(userId) && request.resource.data.userProfileId == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.userProfileId == resource.data.userProfileId;
-      allow delete: if isExistingOwner(userId);
+      // Only the owner of the user document can manage their itineraries.
+      allow read, write, delete: if request.auth != null && request.auth.uid == userId;
     }
   }
 }

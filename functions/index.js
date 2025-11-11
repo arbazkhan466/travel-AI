@@ -1,14 +1,26 @@
 /* functions/index.js
-   Cloud Functions for RoamAI - generatePlan, getDirections, createInviteLink, createBooking, onLocationCreate
+   Cloud Functions for RoamAI - generatePlan, getDirections, createInviteLink, createBooking, onLocationCreate, sendWelcomeEmail
    NOTE: replace placeholders & set functions config for keys.
 */
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 const fetch = require('node-fetch');
 const { getDistance } = require('geolib');
+const nodemailer = require('nodemailer');
 
 admin.initializeApp();
 const db = admin.firestore();
+
+// Configure Nodemailer with your email service provider
+// For example, using Gmail. You'll need to set the email and password in Firebase functions config
+// firebase functions:config:set nodemailer.email="your-email@gmail.com" nodemailer.password="your-app-password"
+const mailTransport = nodemailer.createTransport({
+    service: 'gmail',
+    auth: {
+        user: functions.config().nodemailer?.email,
+        pass: functions.config().nodemailer?.password,
+    },
+});
 
 // Helper: send push via FCM
 async function sendPushToken(token, title, body, data = {}) {
@@ -26,7 +38,38 @@ async function sendPushToken(token, title, body, data = {}) {
   }
 }
 
-// ------ 1) Generate AI Plan (callable) ------
+// ------ 1) Send Welcome Email (auth trigger) ------
+exports.sendWelcomeEmail = functions.auth.user().onCreate((user) => {
+    const email = user.email; // The email of the user.
+    const displayName = user.displayName || 'Traveler'; // The display name of the user.
+
+    const mailOptions = {
+        from: '"Let\'sTravel" <noreply@letstravel.com>',
+        to: email,
+        subject: 'Welcome to Let\'sTravel!',
+        html: `<h4>Hello ${displayName},</h4>
+               <p>Welcome to Let'sTravel, your ultimate travel companion!</p>
+               <p>We're excited to have you on board. Get ready to plan, book, and explore your next adventure.</p>
+               <br>
+               <p>Happy travels,</p>
+               <p>The Let'sTravel Team</p>`
+    };
+
+    if (!email) {
+        console.log('User does not have an email, cannot send welcome email.');
+        return null;
+    }
+
+    return mailTransport.sendMail(mailOptions).then(() => {
+        return console.log('New welcome email sent to:', email);
+    }).catch(error => {
+        console.error('There was an error while sending the email:', error);
+        return null;
+    });
+});
+
+
+// ------ 2) Generate AI Plan (callable) ------
 exports.generatePlan = functions.https.onCall(async (data, context) => {
   if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Login required');
 
@@ -77,7 +120,7 @@ Each place in the places array should have: name, lat, lng, category, visitHours
 });
 
 
-// ------ 2) Get Directions (callable) ------
+// ------ 3) Get Directions (callable) ------
 exports.getDirections = functions.https.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Login required');
     const { origin, destination } = data; // e.g., { lat: 34, lng: -118 }, { lat: 35, lng: -117 }
@@ -104,7 +147,7 @@ exports.getDirections = functions.https.onCall(async (data, context) => {
     }
 });
 
-// ------ 3) Create Invite Link (callable) ------
+// ------ 4) Create Invite Link (callable) ------
 exports.createInviteLink = functions.https.onCall(async(data, context) => {
     if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Login required');
     const { tripId, groupId } = data;
@@ -124,7 +167,7 @@ exports.createInviteLink = functions.https.onCall(async(data, context) => {
 });
 
 
-// ------ 4) Create Booking (callable) ------
+// ------ 5) Create Booking (callable) ------
 exports.createBooking = functions.https.onCall(async (data, context) => {
     if (!context.auth) throw new functions.https.HttpsError('unauthenticated', 'Login required');
     const { tripId, bookingType, details } = data;
@@ -150,7 +193,7 @@ exports.createBooking = functions.https.onCall(async (data, context) => {
     return { success: true, bookingId: bookingRef.id };
 });
 
-// ------ 5) On Location Create (firestore trigger) ------
+// ------ 6) On Location Create (firestore trigger) ------
 exports.onLocationCreate = functions.firestore.document('/groups/{groupId}/liveLocations/{userId}')
     .onWrite(async (change, context) => {
         const { groupId, userId } = context.params;
