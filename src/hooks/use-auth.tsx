@@ -38,6 +38,7 @@ export const AuthProvider = ({children}: {children: React.ReactNode}) => {
               // This is a fallback for users created before the signup flow was fixed
               // or for Google Sign-In users on their first login.
               const userData = {
+                  id: user.uid, // Add this line
                   displayName: user.displayName,
                   email: user.email,
                   photoURL: user.photoURL,

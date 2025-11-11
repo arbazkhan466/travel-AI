@@ -58,6 +58,7 @@ export default function SignupPage() {
       // Create user document in Firestore
       const userDocRef = doc(db, "users", user.uid);
       const userData = {
+        id: user.uid, // Add this line
         displayName: fullName,
         email: user.email,
         photoURL: user.photoURL,
@@ -100,6 +101,7 @@ export default function SignupPage() {
 
       if (!userDocSnap.exists()) {
         const userData = {
+          id: user.uid, // Add this line
           displayName: user.displayName,
           email: user.email,
           photoURL: user.photoURL,
