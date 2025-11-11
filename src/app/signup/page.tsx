@@ -97,7 +97,7 @@ export default function SignupPage() {
         .then(() => {
             router.push('/plan');
         })
-        .catch((serverError) => {
+        .catch(async (serverError) => {
             const permissionError = new FirestorePermissionError({
               path: userDocRef.path,
               operation: 'create',
@@ -341,3 +341,5 @@ declare global {
     recaptchaVerifier: RecaptchaVerifier;
   }
 }
+
+    
