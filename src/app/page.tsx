@@ -21,7 +21,7 @@ import { auth, db } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Phone } from 'lucide-react';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 
 export default function LoginPage() {
   const router = useRouter();
@@ -77,6 +77,7 @@ export default function LoginPage() {
 
       if (!userDocSnap.exists()) {
         await setDoc(userDocRef, {
+            id: user.uid,
             uid: user.uid,
             username: user.displayName,
             email: user.email,
@@ -135,6 +136,7 @@ export default function LoginPage() {
 
         if (!userDocSnap.exists()) {
             await setDoc(userDocRef, {
+                id: user.uid,
                 uid: user.uid,
                 username: `User ${user.uid.substring(0, 5)}`,
                 email: user.email, // Can be null
@@ -183,12 +185,22 @@ export default function LoginPage() {
   return (
     <div className="w-full min-h-screen lg:grid lg:grid-cols-2 auth-bg text-white">
       <div id="recaptcha-container"></div>
+      <div className="hidden lg:flex items-center justify-center">
+        <Image
+          src="https://picsum.photos/seed/login-page/1200/1800"
+          alt="Travel background"
+          width={1200}
+          height={1800}
+          className="h-full w-full object-cover"
+          data-ai-hint="travel background"
+        />
+      </div>
       <div className="flex items-center justify-center py-12">
         <Card className="w-[400px] bg-white/10 border-white/20 backdrop-blur-sm text-white">
           <CardHeader className="text-center">
             <div className="flex justify-center items-center gap-2 mb-4">
               <Logo className="h-8 w-8 text-primary" />
-              <h1 className="text-3xl font-bold font-headline">RoamAI</h1>
+              <h1 className="text-3xl font-bold font-headline">Let'sTravel</h1>
             </div>
             <CardTitle className="text-2xl font-bold">Welcome Back</CardTitle>
             <CardDescription className="text-white/80">

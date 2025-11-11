@@ -20,8 +20,10 @@ import { createUserWithEmailAndPassword, updateProfile, signInWithPopup, GoogleA
 import { auth, db } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Phone } from 'lucide-react';
-import { doc, setDoc, getDoc } from 'firebase/firestore';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { FirestorePermissionError } from '@/firebase/errors';
+import { errorEmitter } from '@/firebase/error-emitter';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -78,18 +80,32 @@ export default function SignupPage() {
       const user = userCredential.user;
 
       await updateProfile(user, { displayName: username });
-
-      await setDoc(doc(db, "users", user.uid), {
+      
+      const userDocRef = doc(db, "users", user.uid);
+      const userData = {
+        id: user.uid,
         uid: user.uid,
         username: username,
         email: user.email,
         profilePic: `https://picsum.photos/seed/${user.uid}/80/80`,
-        createdAt: new Date(),
+        createdAt: serverTimestamp(),
         preferences: [],
         trips: [],
-      });
+      };
 
-      router.push('/plan');
+      setDoc(userDocRef, userData)
+        .then(() => {
+            router.push('/plan');
+        })
+        .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+              path: userDocRef.path,
+              operation: 'create',
+              requestResourceData: userData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            setIsLoading(false);
+        })
 
     } catch (error: any) {
       toast({
@@ -112,15 +128,17 @@ export default function SignupPage() {
       const userDocSnap = await getDoc(userDocRef);
 
       if (!userDocSnap.exists()) {
-        await setDoc(userDocRef, {
+        const userData = {
+            id: user.uid,
             uid: user.uid,
             username: user.displayName,
             email: user.email,
             profilePic: user.photoURL || `https://picsum.photos/seed/${user.uid}/80/80`,
-            createdAt: new Date(),
+            createdAt: serverTimestamp(),
             preferences: [],
             trips: [],
-        });
+        };
+        await setDoc(userDocRef, userData);
       }
       router.push('/plan');
     } catch (error: any) {
@@ -171,11 +189,12 @@ export default function SignupPage() {
 
         if (!userDocSnap.exists()) {
             await setDoc(userDocRef, {
+                id: user.uid,
                 uid: user.uid,
                 username: `User ${user.uid.substring(0, 5)}`,
                 email: user.email,
                 profilePic: `https://picsum.photos/seed/${user.uid}/80/80`,
-                createdAt: new Date(),
+                createdAt: serverTimestamp(),
                 preferences: [],
                 trips: [],
             });
@@ -279,6 +298,16 @@ export default function SignupPage() {
             </div>
           </CardContent>
         </Card>
+      </div>
+       <div className="hidden lg:flex items-center justify-center">
+        <Image
+          src="https://picsum.photos/seed/signup-page/1200/1800"
+          alt="Travel background"
+          width={1200}
+          height={1800}
+          className="h-full w-full object-cover"
+          data-ai-hint="exotic beach"
+        />
       </div>
       <Dialog open={isPhoneOtpOpen} onOpenChange={setIsPhoneOtpOpen}>
         <DialogContent className="sm:max-w-md bg-gray-900 border-white/10 text-white">
