@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import './globals.css';
 import ClientLayout from '@/components/client-layout';
 import { Toaster } from '@/components/ui/toaster';
+import { FirebaseClientProvider } from '@/firebase/client-provider';
 
 export const metadata: Metadata = {
   title: 'RoamAI',
@@ -22,7 +23,9 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400;1,700&family=Space+Grotesk:wght@300..700&display=swap" rel="stylesheet" />
       </head>
       <body className={cn('font-body antialiased min-h-screen')}>
-        <ClientLayout>{children}</ClientLayout>
+        <FirebaseClientProvider>
+          <ClientLayout>{children}</ClientLayout>
+        </FirebaseClientProvider>
         <Toaster />
       </body>
     </html>
