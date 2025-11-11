@@ -93,7 +93,7 @@ export default function ChallengesPage() {
           </CardContent>
         </Card>
 
-        {challenges.map((challenge, index) => (
+        {challenges.filter(c => c.image).map((challenge, index) => (
           <Card key={index} className={`flex flex-col ${challenge.locked ? "opacity-60" : ""}`}>
             <div className="relative h-48 w-full">
               <Image

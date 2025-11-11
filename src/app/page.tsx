@@ -180,8 +180,7 @@ export default function DashboardPage() {
             </div>
           ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {suggestions.map((trip, index) => (
-             trip.imageUrl && (
+            {suggestions.filter(trip => trip.imageUrl).map((trip, index) => (
               <Card key={index} className="overflow-hidden group">
                 <div className="relative h-48 w-full">
                   <Image src={trip.imageUrl} alt={trip.title} fill objectFit="cover" data-ai-hint={trip.aiHint} />
@@ -198,7 +197,6 @@ export default function DashboardPage() {
                   </Button>
                 </CardContent>
               </Card>
-              )
             ))}
           </div>
           )}

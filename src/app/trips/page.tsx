@@ -158,7 +158,7 @@ export default function TripsPage() {
         </div>
       ) : (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 mt-6">
-            {trips.map((trip) => (
+            {trips.filter(trip => getTripImage(trip)).map((trip) => (
             <Card key={trip.id} className="flex flex-col">
                 <div className="relative h-48 w-full">
                     <Image

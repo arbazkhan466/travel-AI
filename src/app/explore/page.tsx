@@ -464,7 +464,7 @@ export default function ExplorePage() {
                         <Card className="bg-white/5 border-white/10 backdrop-blur-sm">
                             <CardContent className="p-4">
                                 <div className="flex space-x-4 overflow-x-auto pb-2 -mx-4 px-4">
-                                {stories.map((story, i) => (
+                                {stories.filter(story => story.avatar).map((story, i) => (
                                     <div key={i} className="text-center shrink-0 flex flex-col items-center">
                                         <button className="relative">
                                             <Avatar className={`h-16 w-16 border-2 ${story.isOwn ? 'border-muted' : 'border-accent'}`}>
@@ -495,7 +495,7 @@ export default function ExplorePage() {
                             </Card>
                         ) : (
                         <div className="space-y-6">
-                            {feedItems.map((item) => (
+                            {feedItems.filter(item => item.image).map((item) => (
                             <Card key={item.id} className="bg-white/5 border-white/10 backdrop-blur-sm overflow-hidden">
                                 <CardContent className="p-0">
                                 <div className="flex items-center p-4">
@@ -540,7 +540,7 @@ export default function ExplorePage() {
                                 <CardTitle className="flex items-center gap-2"><Award /> Spot Challenges</CardTitle>
                             </CardHeader>
                             <CardContent className="space-y-4">
-                                {challenges.slice(0,2).map(c => (
+                                {challenges.filter(c => c.image).slice(0,2).map(c => (
                                     <div key={c.title} className="relative rounded-lg overflow-hidden h-24 group cursor-pointer">
                                         <Image src={c.image} alt={c.title} layout="fill" objectFit="cover" className="opacity-40 group-hover:opacity-60 transition-opacity" data-ai-hint={c.aiHint}/>
                                         <div className="absolute inset-0 bg-black/40 p-3 flex flex-col justify-end">
@@ -589,7 +589,7 @@ export default function ExplorePage() {
                           <CardDescription className="text-white/60">Complete challenges to earn rewards and climb the leaderboard.</CardDescription>
                       </CardHeader>
                       <CardContent className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {challenges.map(c => (
+                        {challenges.filter(c => c.image).map(c => (
                               <div key={c.title} className="relative rounded-lg overflow-hidden h-40 group">
                                   <Image src={c.image} alt={c.title} layout="fill" objectFit="cover" className="group-hover:scale-105 transition-transform duration-300" data-ai-hint={c.aiHint}/>
                                   <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent p-3 flex flex-col justify-end">
@@ -713,5 +713,3 @@ export default function ExplorePage() {
     </>
   );
 }
-
-    

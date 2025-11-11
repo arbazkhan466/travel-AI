@@ -472,7 +472,7 @@ export default function BookingsPage() {
                 <h2 className="text-3xl font-bold font-headline mb-4">Search Results ({filteredResults.length})</h2>
                 <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {filteredResults.map((item, index) => {
-                       if (activeTab === 'hotel' && 'amenities' in item) {
+                       if (activeTab === 'hotel' && 'amenities' in item && item.imageUrl) {
                             return (
                                 <Card key={index} className="bg-white/5 border-white/10 backdrop-blur-sm text-white overflow-hidden">
                                     <div className="relative h-48 w-full">
@@ -517,7 +517,7 @@ export default function BookingsPage() {
                                     </CardFooter>
                                 </Card>
                             )
-                        } else if (activeTab === 'car' && 'pricePerDay' in item) {
+                        } else if (activeTab === 'car' && 'pricePerDay' in item && item.imageUrl) {
                             return (
                                 <Card key={index} className="bg-white/5 border-white/10 backdrop-blur-sm text-white overflow-hidden">
                                     <div className="relative h-48 w-full"><Image src={item.imageUrl} alt={item.name} width={400} height={300} className="w-full h-full object-cover" data-ai-hint={item.aiHint} /></div>
@@ -585,7 +585,7 @@ export default function BookingsPage() {
                                     <CardFooter><Button onClick={() => handleBookNow(item)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Buy Ticket</Button></CardFooter>
                                 </Card>
                             )
-                        } else if (activeTab === 'bike' && 'pricePerHour' in item) {
+                        } else if (activeTab === 'bike' && 'pricePerHour' in item && item.imageUrl) {
                             return (
                                 <Card key={index} className="bg-white/5 border-white/10 backdrop-blur-sm text-white overflow-hidden">
                                     <div className="relative h-48 w-full"><Image src={item.imageUrl} alt={item.name} width={400} height={300} className="w-full h-full object-cover" data-ai-hint={item.aiHint} /></div>
@@ -600,7 +600,7 @@ export default function BookingsPage() {
                                     <CardFooter><Button onClick={() => handleBookNow(item)} className="w-full bg-gradient-to-r from-blue-500 to-purple-500 text-white hover:from-blue-600 hover:to-purple-600">Rent Now</Button></CardFooter>
                                 </Card>
                             )
-                        } else if (activeTab === 'restaurant' && 'cuisine' in item) {
+                        } else if (activeTab === 'restaurant' && 'cuisine' in item && item.imageUrl) {
                             return (
                                 <Card key={index} className="bg-white/5 border-white/10 backdrop-blur-sm text-white overflow-hidden">
                                     <div className="relative h-48 w-full"><Image src={item.imageUrl} alt={item.name} width={400} height={300} className="w-full h-full object-cover" data-ai-hint={item.aiHint} /></div>
@@ -670,5 +670,3 @@ export default function BookingsPage() {
     </>
   );
 }
-
-    
