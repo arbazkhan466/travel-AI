@@ -20,7 +20,7 @@ import { createUserWithEmailAndPassword, updateProfile, signInWithPopup, GoogleA
 import { auth, db } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Phone, Sparkles, Globe, Lock, HelpCircle, Check, X } from 'lucide-react';
-import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, setDoc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { suggestUsername } from '@/ai/flows/suggest-username';
@@ -88,10 +88,10 @@ export default function SignupPage() {
 
   const setupRecaptcha = useCallback(() => {
     if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
-        window.recaptchaVerifier = new RecaptchaVerifier('recaptcha-container', {
+        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
             'size': 'invisible',
             'callback': (response: any) => { /* reCAPTCHA solved */ }
-        }, auth);
+        });
     }
   }, []);
 
@@ -209,6 +209,7 @@ export default function SignupPage() {
 
       const userData = {
         uid: user.uid,
+        id: user.uid, // Add id for rule check
         username: formData.username,
         fullName: formData.fullName,
         email: user.email,
@@ -227,13 +228,11 @@ export default function SignupPage() {
       const userDocRef = doc(db, 'users', user.uid);
       const usernameDocRef = doc(db, 'usernames', formData.username);
 
-      const batch = [
-        setDoc(userDocRef, userData),
-        setDoc(usernameDocRef, { uid: user.uid }),
-      ];
-
-      await Promise.all(batch).catch((serverError) => {
-        // This is the correct way to handle permission errors now.
+      const batch = writeBatch(db);
+      batch.set(userDocRef, userData);
+      batch.set(usernameDocRef, { uid: user.uid });
+      
+      await batch.commit().catch((serverError) => {
         const permissionError = new FirestorePermissionError({
           path: 'batch-write: /users and /usernames',
           operation: 'create',
@@ -243,10 +242,9 @@ export default function SignupPage() {
           },
         });
         errorEmitter.emit('permission-error', permissionError);
-        // We re-throw the original error if we don't want to swallow it,
-        // but the important part is emitting our detailed one.
         throw serverError;
       });
+      
 
       toast({
         title: 'Account Created!',
@@ -254,14 +252,13 @@ export default function SignupPage() {
       });
       router.push('/plan');
     } catch (error: any) {
-      // This will catch Firebase Auth errors (e.g., email-already-in-use) or re-thrown Firestore errors.
-      if (!errorEmitter.listenerCount('permission-error')) {
+        if (!errorEmitter.listenerCount('permission-error')) {
           toast({
             variant: 'destructive',
             title: 'Signup Failed',
             description: error.message,
           });
-      }
+        }
     } finally {
       setIsVerifyingOtp(false);
       setStep(1); // Reset form
@@ -286,7 +283,7 @@ export default function SignupPage() {
 
         const userData = {
             uid: user.uid,
-            id: user.uid,
+            id: user.uid, // Add id for rule check
             username: finalUsername,
             displayName: user.displayName,
             email: user.email,
@@ -302,33 +299,32 @@ export default function SignupPage() {
             preferences: [],
         };
         
-        setDoc(userDocRef, userData)
-            .catch((serverError) => {
-                const permissionError = new FirestorePermissionError({
-                  path: userDocRef.path,
-                  operation: 'create',
-                  requestResourceData: userData,
-                });
-                errorEmitter.emit('permission-error', permissionError);
-            });
-
-        setDoc(doc(db, "usernames", finalUsername), { uid: user.uid })
-            .catch((serverError) => {
-                const permissionError = new FirestorePermissionError({
-                  path: doc(db, "usernames", finalUsername).path,
-                  operation: 'create',
-                  requestResourceData: { uid: user.uid },
-                });
-                errorEmitter.emit('permission-error', permissionError);
-            });
+        const batch = writeBatch(db);
+        batch.set(userDocRef, userData);
+        batch.set(doc(db, "usernames", finalUsername), { uid: user.uid });
+        
+        await batch.commit().catch((serverError) => {
+             const permissionError = new FirestorePermissionError({
+                path: 'batch-write: /users and /usernames',
+                operation: 'create',
+                requestResourceData: {
+                    user: userData,
+                    username: { uid: user.uid },
+                },
+             });
+             errorEmitter.emit('permission-error', permissionError);
+             throw serverError;
+        });
       }
       // Redirect is handled by useAuth hook
     } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Google Sign-up Failed',
-        description: error.message,
-      });
+        if (!errorEmitter.listenerCount('permission-error')) {
+          toast({
+            variant: 'destructive',
+            title: 'Google Sign-up Failed',
+            description: error.message,
+          });
+        }
     } finally {
       setIsGoogleLoading(false);
     }
