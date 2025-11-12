@@ -38,8 +38,7 @@ const nextConfig: NextConfig = {
     ],
   },
    experimental: {
-    serverActions: true,
-    typedRoutes: true,
+    serverActions: {},
   },
 };
 
