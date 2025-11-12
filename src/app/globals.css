@@ -27,25 +27,25 @@
   }
 
   .dark {
-    --background: 259 49% 12%;
-    --foreground: 234 67% 96%;
-    --card: 259 50% 16%;
-    --card-foreground: 234 67% 96%;
-    --popover: 259 50% 16%;
-    --popover-foreground: 234 67% 96%;
-    --primary: 260 51% 69%;
-    --primary-foreground: 259 49% 10%;
-    --secondary: 337 83% 74%;
-    --secondary-foreground: 337 83% 10%;
-    --muted: 259 50% 22%;
-    --muted-foreground: 234 30% 70%;
-    --accent: 271 44% 75%;
-    --accent-foreground: 271 44% 10%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 259 50% 22%;
-    --input: 259 50% 22%;
-    --ring: 260 51% 69%;
+    --background: 222 84% 4.9%;
+    --foreground: 210 40% 98%;
+    --card: 222 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 210 40% 98%;
+    --primary-foreground: 222 47% 11.2%;
+    --secondary: 217 33% 17%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217 33% 17%;
+    --muted-foreground: 215 20% 65%;
+    --accent: 217 33% 17%;
+    --accent-foreground: 210 40% 98%;
+    --destructive: 0 63% 31%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 217 33% 17%;
+    --input: 217 33% 17%;
+    --ring: 210 40% 98%;
   }
 }
 
@@ -57,7 +57,10 @@
     @apply bg-background text-foreground;
   }
   .auth-bg {
-    @apply bg-gradient-to-br from-[#091236] to-[#1E215D];
+    @apply bg-gradient-to-br from-[#0f2027] via-[#203a43] to-[#2c5364];
+  }
+  .home-bg {
+    @apply bg-gradient-to-br from-[#0f2027] via-[#203a43] to-[#2c5364];
   }
   .explore-bg {
      @apply bg-gradient-to-br from-[#6A5ACD] via-[#9370DB] to-[#FFB6C1];
