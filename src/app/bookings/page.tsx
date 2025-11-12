@@ -229,13 +229,6 @@ export default function BookingsPage() {
             
             // Emit the rich error for the global listener to catch.
             errorEmitter.emit('permission-error', permissionError);
-
-            // You can still show a generic toast to the user if you wish, but the detailed error is now being handled.
-             toast({
-                variant: 'destructive',
-                title: 'Booking Failed',
-                description: 'Could not save your booking due to a permission error.',
-            });
           })
           .finally(() => {
             setIsProcessingPayment(false);
@@ -670,3 +663,5 @@ export default function BookingsPage() {
     </>
   );
 }
+
+    
