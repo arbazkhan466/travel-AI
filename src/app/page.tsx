@@ -20,8 +20,11 @@ import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, sendPa
 import { auth, db } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Phone } from 'lucide-react';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Checkbox } from '@/components/ui/checkbox';
+import { getFunctions, httpsCallable } from 'firebase/functions';
+
 
 export default function LoginPage() {
   const router = useRouter();
@@ -35,7 +38,7 @@ export default function LoginPage() {
   const [otp, setOtp] = useState('');
 
   const setupRecaptcha = () => {
-    if (!window.recaptchaVerifier) {
+    if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
       window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
         'size': 'invisible',
         'callback': (response: any) => {
@@ -49,19 +52,47 @@ export default function LoginPage() {
     event.preventDefault();
     setIsLoading(true);
     const formData = new FormData(event.currentTarget);
-    const email = formData.get('email') as string;
+    const identifier = formData.get('identifier') as string;
     const password = formData.get('password') as string;
+    
+    let email = identifier;
+
+    // Check if identifier is an email or username
+    if (!identifier.includes('@')) {
+      // It's a username, let's get the email from our cloud function
+      try {
+        const functions = getFunctions(getApp());
+        const getUserEmail = httpsCallable(functions, 'getUserEmailByUsername');
+        const result = await getUserEmail({ username: identifier });
+        const data = result.data as { email: string };
+        if (data.email) {
+          email = data.email;
+        } else {
+          throw new Error('User not found.');
+        }
+      } catch (error: any) {
+        toast({
+          variant: 'destructive',
+          title: 'Login Failed',
+          description: error.message || 'Could not find a user with that username.',
+        });
+        setIsLoading(false);
+        return;
+      }
+    }
+
 
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      router.push('/plan');
+      // The redirect is now handled by the useAuth hook
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Login Failed',
-        description: 'Invalid email or password. Please try again.',
+        description: 'Invalid credentials. Please try again.',
       });
-      setIsLoading(false);
+    } finally {
+        setIsLoading(false);
     }
   };
 
@@ -76,24 +107,33 @@ export default function LoginPage() {
       const userDocSnap = await getDoc(userDocRef);
 
       if (!userDocSnap.exists()) {
-        await setDoc(userDocRef, {
-            id: user.uid,
+         const username = user.email?.split('@')[0] || `user_${user.uid.substring(0, 5)}`;
+         const userData = {
             uid: user.uid,
-            username: user.displayName,
+            username: username,
+            fullName: user.displayName,
             email: user.email,
             profilePic: user.photoURL || `https://picsum.photos/seed/${user.uid}/80/80`,
-            createdAt: new Date(),
-            preferences: [],
+            accountType: 'public',
+            createdAt: serverTimestamp(),
+            bio: '',
+            followers: [],
+            following: [],
             trips: [],
-        });
+            preferences: [],
+        };
+        await setDoc(userDocRef, userData);
+        const usernameDocRef = doc(db, 'usernames', username);
+        await setDoc(usernameDocRef, { uid: user.uid });
       }
-      router.push('/plan');
+      // Redirect is handled by useAuth hook
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Google Sign-in Failed',
         description: error.message,
       });
+    } finally {
       setIsGoogleLoading(false);
     }
   };
@@ -135,24 +175,33 @@ export default function LoginPage() {
         const userDocSnap = await getDoc(userDocRef);
 
         if (!userDocSnap.exists()) {
-            await setDoc(userDocRef, {
-                id: user.uid,
+             const username = `user_${user.uid.substring(0, 5)}`;
+             const userData = {
                 uid: user.uid,
-                username: `User ${user.uid.substring(0, 5)}`,
+                username: username,
+                fullName: `User ${user.uid.substring(0, 5)}`,
                 email: user.email, // Can be null
                 profilePic: `https://picsum.photos/seed/${user.uid}/80/80`,
-                createdAt: new Date(),
-                preferences: [],
+                accountType: 'public',
+                createdAt: serverTimestamp(),
+                bio: '',
+                followers: [],
+                following: [],
                 trips: [],
-            });
+                preferences: [],
+            };
+            await setDoc(userDocRef, userData);
+            const usernameDocRef = doc(db, 'usernames', username);
+            await setDoc(usernameDocRef, { uid: user.uid });
         }
-        router.push('/plan');
+        // Redirect handled by useAuth hook
     } catch(error: any) {
         toast({
             variant: 'destructive',
             title: 'OTP Verification Failed',
             description: 'The OTP you entered is incorrect. Please try again.',
         });
+    } finally {
         setIsLoading(false);
     }
   }
@@ -210,29 +259,32 @@ export default function LoginPage() {
           <CardContent>
             <form onSubmit={handleLogin} className="grid gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="identifier">Email or Username</Label>
                 <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="m@example.com"
+                  id="identifier"
+                  name="identifier"
+                  placeholder="traveler007 or m@example.com"
                   required
-                  className="bg-white/10 border-white/20 rounded-md"
+                  className="bg-white/10 border-white/20 rounded-md focus:shadow-[0_0_15px_rgba(147,112,219,0.5)] transition-shadow"
                 />
               </div>
               <div className="grid gap-2">
-                <div className="flex items-center">
-                  <Label htmlFor="password">Password</Label>
-                  <Button
+                <Label htmlFor="password">Password</Label>
+                <Input id="password" name="password" type="password" required className="bg-white/10 border-white/20 rounded-md focus:shadow-[0_0_15px_rgba(147,112,219,0.5)] transition-shadow" />
+              </div>
+               <div className="flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                    <Checkbox id="remember-me" className="border-white/50 data-[state=checked]:bg-primary data-[state=checked]:border-primary" />
+                    <Label htmlFor="remember-me" className="text-sm font-normal text-white/80">Remember me</Label>
+                </div>
+                <Button
                     type="button"
                     variant="link"
-                    className="ml-auto inline-block text-sm text-white/80 hover:text-white"
+                    className="p-0 h-auto text-sm text-white/80 hover:text-white"
                     onClick={() => setIsForgotPasswordOpen(true)}
-                  >
+                >
                     Forgot Password?
-                  </Button>
-                </div>
-                <Input id="password" name="password" type="password" required className="bg-white/10 border-white/20 rounded-md" />
+                </Button>
               </div>
               <Button type="submit" className="w-full bg-primary hover:bg-primary/80 rounded-md animate-pulse" disabled={isLoading || isGoogleLoading || isPhoneLoading}>
                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
@@ -334,3 +386,5 @@ declare global {
     recaptchaVerifier: RecaptchaVerifier;
   }
 }
+
+    

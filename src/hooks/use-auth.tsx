@@ -1,63 +1,67 @@
 
-// src/hooks/use-auth.tsx
 'use client';
 
-import {createContext, useContext, useEffect, useState, useCallback} from 'react';
+import {createContext, useContext, useEffect, useState} from 'react';
 import type {User} from 'firebase/auth';
 import {onAuthStateChanged} from 'firebase/auth';
 import {auth, db} from '@/lib/firebase/client';
 import {Loader2} from 'lucide-react';
-import { doc, getDoc, onSnapshot, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc } from 'firebase/firestore';
+import { useRouter } from 'next/navigation';
+
+interface UserProfile {
+    accountType?: 'public' | 'private';
+    // Add other profile fields if needed for redirection logic
+}
 
 interface AuthContextType {
   user: User | null;
   isLoading: boolean;
+  profile: UserProfile | null;
 }
 
 const AuthContext = createContext<AuthContextType>({
   user: null,
   isLoading: true,
+  profile: null,
 });
 
 export const AuthProvider = ({children}: {children: React.ReactNode}) => {
   const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const router = useRouter();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setIsLoading(true);
       if (user) {
+        setUser(user);
         const userDocRef = doc(db, 'users', user.uid);
-        
-        // Use onSnapshot to listen for real-time profile updates
-        const unsubSnapshot = onSnapshot(userDocRef, async (docSnap) => {
-            if (!docSnap.exists()) {
-              // This can happen for Google/Phone sign-ins on first login
-              try {
-                await setDoc(userDocRef, {
-                    uid: user.uid,
-                    username: user.displayName || `User ${user.uid.substring(0, 5)}`,
-                    email: user.email,
-                    profilePic: user.photoURL || `https://picsum.photos/seed/${user.uid}/80/80`,
-                    createdAt: serverTimestamp(),
-                    preferences: [],
-                    trips: [],
-                });
-              } catch (error) {
-                console.error("Error creating user document:", error);
-              }
+        const docSnap = await getDoc(userDocRef);
+        if (docSnap.exists()) {
+            const userProfile = docSnap.data() as UserProfile;
+            setProfile(userProfile);
+            // Redirect based on account type
+            if (userProfile.accountType === 'public') {
+                router.push('/explore');
+            } else {
+                router.push('/trips');
             }
-        }, (error) => {
-            console.error("Could not attach listener for user data:", error);
-        });
-
+        } else {
+            // This might be a new user, wait for signup to create doc.
+            // Or handle a default state.
+            setProfile(null);
+        }
+      } else {
+        setUser(null);
+        setProfile(null);
       }
-      setUser(user);
       setIsLoading(false);
     });
 
     return () => unsubscribe();
-  }, []);
+  }, [router]);
 
   if (isLoading) {
     return (
@@ -68,8 +72,10 @@ export const AuthProvider = ({children}: {children: React.ReactNode}) => {
   }
 
   return (
-    <AuthContext.Provider value={{user, isLoading}}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{user, isLoading, profile}}>{children}</AuthContext.Provider>
   );
 };
 
 export const useAuth = () => useContext(AuthContext);
+
+    

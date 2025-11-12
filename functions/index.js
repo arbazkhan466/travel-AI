@@ -1,3 +1,4 @@
+
 /* functions/index.js
    Cloud Functions for RoamAI - generatePlan, getDirections, createInviteLink, createBooking, onLocationCreate, sendWelcomeEmail
    NOTE: replace placeholders & set functions config for keys.
@@ -240,3 +241,34 @@ exports.onLocationCreate = functions.firestore.document('/groups/{groupId}/liveL
         
         return Promise.all(notificationPromises);
 });
+
+
+// ------ 7) Get User Email by Username (callable) ------
+exports.getUserEmailByUsername = functions.https.onCall(async (data, context) => {
+  const { username } = data;
+  if (!username) {
+    throw new functions.https.HttpsError('invalid-argument', 'The function must be called with one argument "username".');
+  }
+
+  try {
+    const usernamesCollection = db.collection('usernames');
+    const usernameDoc = await usernamesCollection.doc(username).get();
+
+    if (!usernameDoc.exists) {
+      throw new functions.https.HttpsError('not-found', `No user found with username: ${username}`);
+    }
+
+    const { uid } = usernameDoc.data();
+    const userRecord = await admin.auth().getUser(uid);
+    
+    return { email: userRecord.email };
+  } catch (error) {
+    console.error('Error fetching user by username:', error);
+    if (error instanceof functions.https.HttpsError) {
+      throw error;
+    }
+    throw new functions.https.HttpsError('internal', 'An unexpected error occurred.');
+  }
+});
+
+    

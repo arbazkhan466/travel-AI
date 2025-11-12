@@ -4,7 +4,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Card,
@@ -16,14 +16,17 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/icons';
-import { createUserWithEmailAndPassword, updateProfile, signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
+import { createUserWithEmailAndPassword, updateProfile, signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult, sendEmailVerification } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Phone } from 'lucide-react';
+import { Loader2, Phone, Sparkles, Globe, Lock } from 'lucide-react';
 import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { errorEmitter } from '@/firebase/error-emitter';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { suggestUsername } from '@/ai/flows/suggest-username';
+import { useDebounce } from 'use-debounce';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -35,42 +38,110 @@ export default function SignupPage() {
   const [isPhoneOtpOpen, setIsPhoneOtpOpen] = useState(false);
   const [otp, setOtp] = useState('');
 
+  const [username, setUsername] = useState('');
+  const [debouncedUsername] = useDebounce(username, 500);
+  const [isUsernameAvailable, setIsUsernameAvailable] = useState<boolean | null>(null);
+  const [isCheckingUsername, setIsCheckingUsername] = useState(false);
+  const [usernameError, setUsernameError] = useState<string | null>(null);
+  const [suggestedUsernames, setSuggestedUsernames] = useState<string[]>([]);
+  const [isSuggestingUsernames, setIsSuggestingUsernames] = useState(false);
+  
+  const [fullName, setFullName] = useState('');
+  const [interests, setInterests] = useState('');
+
+
+  const checkUsernameAvailability = useCallback(async (uname: string) => {
+    if (uname.length < 4) {
+      setIsUsernameAvailable(null);
+      return;
+    }
+    setIsCheckingUsername(true);
+    const usernameDocRef = doc(db, 'usernames', uname);
+    const docSnap = await getDoc(usernameDocRef);
+    setIsUsernameAvailable(!docSnap.exists());
+    setIsCheckingUsername(false);
+  }, []);
+
+  useEffect(() => {
+    const usernameRegex = /^[a-zA-Z][a-zA-Z0-9_]{3,14}$/;
+    if (debouncedUsername) {
+      if (!usernameRegex.test(debouncedUsername)) {
+        setUsernameError('Invalid format. Use 4-15 letters, numbers, or underscores. Must start with a letter.');
+        setIsUsernameAvailable(null);
+      } else {
+        setUsernameError(null);
+        checkUsernameAvailability(debouncedUsername);
+      }
+    } else {
+        setUsernameError(null);
+        setIsUsernameAvailable(null);
+    }
+  }, [debouncedUsername, checkUsernameAvailability]);
+
+
   const setupRecaptcha = () => {
-    if (!window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-        'size': 'invisible',
-        'callback': (response: any) => {
-          // reCAPTCHA solved, allow signInWithPhoneNumber.
-        }
-      });
+    if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
+        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+            'size': 'invisible',
+            'callback': (response: any) => { /* reCAPTCHA solved */ }
+        });
     }
   }
+  
+  const handleSuggestUsernames = async () => {
+    if (!fullName) {
+        toast({ variant: 'destructive', title: 'Full Name Required', description: 'Please enter your full name to get suggestions.' });
+        return;
+    }
+    setIsSuggestingUsernames(true);
+    setSuggestedUsernames([]);
+    try {
+        const result = await suggestUsername({ name: fullName, interests });
+        // Check availability of suggested usernames
+        const availabilityChecks = await Promise.all(
+            result.usernames.map(async (uname) => {
+                const usernameDocRef = doc(db, 'usernames', uname);
+                const docSnap = await getDoc(usernameDocRef);
+                return !docSnap.exists() ? uname : null;
+            })
+        );
+        const availableNames = availabilityChecks.filter((name): name is string => name !== null);
+        setSuggestedUsernames(availableNames.slice(0, 3)); // Show top 3 available
+
+    } catch(e) {
+        toast({ variant: 'destructive', title: 'AI Error', description: 'Could not suggest usernames at this time.' });
+    } finally {
+        setIsSuggestingUsernames(false);
+    }
+  }
+
 
   const handleSignup = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setIsLoading(true);
+    
+    if (isUsernameAvailable === false || usernameError !== null) {
+        toast({ variant: 'destructive', title: 'Signup Failed', description: 'Please choose an available and valid username.' });
+        setIsLoading(false);
+        return;
+    }
+
     const formData = new FormData(event.currentTarget);
     const email = formData.get('email') as string;
     const password = formData.get('password') as string;
     const confirmPassword = formData.get('confirm-password') as string;
-    const username = formData.get('username') as string;
+    const newUsername = formData.get('username') as string;
+    const newFullName = formData.get('fullName') as string;
+    const accountType = formData.get('accountType') as string;
 
     if (password !== confirmPassword) {
-      toast({
-        variant: 'destructive',
-        title: 'Signup Failed',
-        description: 'Passwords do not match.',
-      });
+      toast({ variant: 'destructive', title: 'Signup Failed', description: 'Passwords do not match.' });
       setIsLoading(false);
       return;
     }
 
     if (password.length < 6) {
-        toast({
-            variant: 'destructive',
-            title: 'Signup Failed',
-            description: 'Password must be at least 6 characters long.',
-        });
+        toast({ variant: 'destructive', title: 'Signup Failed', description: 'Password must be at least 6 characters long.'});
         setIsLoading(false);
         return;
     }
@@ -78,46 +149,42 @@ export default function SignupPage() {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
+      await sendEmailVerification(user);
 
-      await updateProfile(user, { displayName: username });
+      await updateProfile(user, { displayName: newFullName });
       
       const userDocRef = doc(db, "users", user.uid);
+      const usernameDocRef = doc(db, "usernames", newUsername);
+
       const userData = {
-        id: user.uid,
         uid: user.uid,
-        username: username,
+        username: newUsername,
+        fullName: newFullName,
         email: user.email,
         profilePic: `https://picsum.photos/seed/${user.uid}/80/80`,
+        accountType: accountType,
         createdAt: serverTimestamp(),
-        preferences: [],
+        bio: '',
+        followers: [],
+        following: [],
         trips: [],
+        preferences: [],
       };
 
-      setDoc(userDocRef, userData)
-        .then(() => {
-            router.push('/plan');
-        })
-        .catch(async (serverError) => {
-            const permissionError = new FirestorePermissionError({
-              path: userDocRef.path,
-              operation: 'create',
-              requestResourceData: userData,
-            });
-            errorEmitter.emit('permission-error', permissionError);
-            setIsLoading(false);
-        })
+      await setDoc(userDocRef, userData);
+      await setDoc(usernameDocRef, { uid: user.uid });
+
+      toast({ title: "Verification Email Sent", description: "Please check your inbox to verify your email address."})
+      // The redirect is now handled by the useAuth hook
 
     } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Signup Failed',
-        description: error.message,
-      });
+      toast({ variant: 'destructive', title: 'Signup Failed', description: error.message });
       setIsLoading(false);
     }
   };
 
-  const handleGoogleLogin = async () => {
+  // ... (handleGoogleLogin, handlePhoneLogin, handleOtpSubmit remain mostly the same but should also create the new user fields)
+   const handleGoogleLogin = async () => {
     setIsGoogleLoading(true);
     const provider = new GoogleAuthProvider();
     try {
@@ -128,25 +195,36 @@ export default function SignupPage() {
       const userDocSnap = await getDoc(userDocRef);
 
       if (!userDocSnap.exists()) {
+        const username = user.email?.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '') || `user_${user.uid.substring(0, 5)}`;
+        // Ensure this username is unique, or generate another
+        const usernameDoc = await getDoc(doc(db, "usernames", username));
+        const finalUsername = !usernameDoc.exists() ? username : `${username}_${user.uid.substring(0, 3)}`;
+
         const userData = {
-            id: user.uid,
             uid: user.uid,
-            username: user.displayName,
+            username: finalUsername,
+            fullName: user.displayName,
             email: user.email,
             profilePic: user.photoURL || `https://picsum.photos/seed/${user.uid}/80/80`,
+            accountType: 'public', // Default for social logins
             createdAt: serverTimestamp(),
-            preferences: [],
+            bio: '',
+            followers: [],
+            following: [],
             trips: [],
+            preferences: [],
         };
         await setDoc(userDocRef, userData);
+        await setDoc(doc(db, "usernames", finalUsername), { uid: user.uid });
       }
-      router.push('/plan');
+      // Redirect is handled by useAuth hook
     } catch (error: any) {
       toast({
         variant: 'destructive',
         title: 'Google Sign-up Failed',
         description: error.message,
       });
+    } finally {
       setIsGoogleLoading(false);
     }
   };
@@ -188,33 +266,42 @@ export default function SignupPage() {
         const userDocSnap = await getDoc(userDocRef);
 
         if (!userDocSnap.exists()) {
-            await setDoc(userDocRef, {
-                id: user.uid,
+             const username = `user_${user.uid.substring(0, 5)}`;
+             const userData = {
                 uid: user.uid,
-                username: `User ${user.uid.substring(0, 5)}`,
-                email: user.email,
+                username: username,
+                fullName: `User ${user.uid.substring(0,5)}`,
+                email: user.email, // Can be null
                 profilePic: `https://picsum.photos/seed/${user.uid}/80/80`,
+                accountType: 'public',
                 createdAt: serverTimestamp(),
-                preferences: [],
+                bio: '',
+                followers: [],
+                following: [],
                 trips: [],
-            });
+                preferences: [],
+            };
+            await setDoc(userDocRef, userData);
+            await setDoc(doc(db, "usernames", username), { uid: user.uid });
         }
-        router.push('/plan');
+        // Redirect handled by useAuth hook
     } catch(error: any) {
         toast({
             variant: 'destructive',
             title: 'OTP Verification Failed',
             description: 'The OTP you entered is incorrect. Please try again.',
         });
+    } finally {
         setIsLoading(false);
     }
   }
+
 
   return (
     <div className="w-full min-h-screen lg:grid lg:grid-cols-2 auth-bg text-white">
       <div id="recaptcha-container"></div>
       <div className="flex items-center justify-center py-12">
-        <Card className="w-[400px] bg-white/10 border-white/20 backdrop-blur-sm text-white">
+        <Card className="w-full max-w-md bg-white/10 border-white/20 backdrop-blur-sm text-white">
           <CardHeader className="text-center">
             <div className="flex justify-center items-center gap-2 mb-4">
                <Logo className="h-8 w-8 text-primary" />
@@ -227,30 +314,72 @@ export default function SignupPage() {
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSignup} className="grid gap-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                    <Label htmlFor="fullName">Full Name</Label>
+                    <Input id="fullName" name="fullName" placeholder="Sofia Davis" required className="bg-white/10 border-white/20 rounded-md focus:shadow-[0_0_15px_rgba(147,112,219,0.5)] transition-shadow" value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="username">Username</Label>
+                    <div className="relative">
+                        <Input id="username" name="username" placeholder="sofiadavis" required className="bg-white/10 border-white/20 rounded-md focus:shadow-[0_0_15px_rgba(147,112,219,0.5)] transition-shadow" value={username} onChange={(e) => setUsername(e.target.value)} minLength={4} maxLength={15} />
+                        <div className="absolute right-3 top-1/2 -translate-y-1/2 text-xs">
+                            {isCheckingUsername ? <Loader2 className="h-4 w-4 animate-spin" /> : 
+                             isUsernameAvailable === true ? <span className="text-green-400">✅</span> : 
+                             isUsernameAvailable === false ? <span className="text-red-400">❌</span> : null}
+                        </div>
+                    </div>
+                     {usernameError && <p className="text-xs text-red-400 mt-1">{usernameError}</p>}
+                    {isUsernameAvailable === false && <p className="text-xs text-red-400 mt-1">Username already taken.</p>}
+                </div>
+              </div>
               <div className="grid gap-2">
-                <Label htmlFor="username">Username</Label>
-                <Input id="username" name="username" placeholder="sofiadavis" required className="bg-white/10 border-white/20 rounded-md" />
+                <Label>AI Username Suggestions</Label>
+                <div className='space-y-2'>
+                    <Input id="interests" name="interests" placeholder="Your interests, e.g. hiking, coding" className="bg-white/10 border-white/20 rounded-md focus:shadow-[0_0_15px_rgba(147,112,219,0.5)] transition-shadow" value={interests} onChange={(e) => setInterests(e.target.value)} />
+                    <Button type="button" variant="outline" className="w-full bg-transparent text-accent border-accent" onClick={handleSuggestUsernames} disabled={isSuggestingUsernames}>
+                        {isSuggestingUsernames ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                        Suggest Usernames
+                    </Button>
+                    {suggestedUsernames.length > 0 && (
+                        <div className="flex flex-wrap gap-2 pt-2">
+                            {suggestedUsernames.map(name => (
+                                <Button key={name} size="sm" variant="secondary" onClick={() => setUsername(name)}>{name}</Button>
+                            ))}
+                        </div>
+                    )}
+                </div>
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="m@example.com"
-                  required
-                  className="bg-white/10 border-white/20 rounded-md"
-                />
+                <Input id="email" name="email" type="email" placeholder="m@example.com" required className="bg-white/10 border-white/20 rounded-md focus:shadow-[0_0_15px_rgba(147,112,219,0.5)] transition-shadow" />
               </div>
-              <div className="grid gap-2">
-                <Label htmlFor="password">Password</Label>
-                <Input id="password" name="password" type="password" required className="bg-white/10 border-white/20 rounded-md" />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                    <Label htmlFor="password">Password</Label>
+                    <Input id="password" name="password" type="password" required className="bg-white/10 border-white/20 rounded-md focus:shadow-[0_0_15px_rgba(147,112,219,0.5)] transition-shadow" />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="confirm-password">Confirm Password</Label>
+                    <Input id="confirm-password" name="confirm-password" type="password" required className="bg-white/10 border-white/20 rounded-md focus:shadow-[0_0_15px_rgba(147,112,219,0.5)] transition-shadow" />
+                </div>
               </div>
-              <div className="grid gap-2">
-                <Label htmlFor="confirm-password">Confirm Password</Label>
-                <Input id="confirm-password" name="confirm-password" type="password" required className="bg-white/10 border-white/20 rounded-md" />
-              </div>
-              <Button type="submit" className="w-full bg-primary hover:bg-primary/80 rounded-md animate-pulse" disabled={isLoading || isGoogleLoading || isPhoneLoading}>
+               <div className="grid gap-2">
+                <Label>Account Type</Label>
+                <RadioGroup name="accountType" defaultValue="public" className="grid grid-cols-2 gap-4">
+                    <Label htmlFor="public" className="flex flex-col items-center justify-center rounded-md border-2 border-white/20 bg-transparent p-4 hover:bg-white/10 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-white/10 cursor-pointer">
+                        <RadioGroupItem value="public" id="public" className="sr-only" />
+                        <Globe className="mb-3 h-6 w-6" />
+                        Public
+                    </Label>
+                     <Label htmlFor="private" className="flex flex-col items-center justify-center rounded-md border-2 border-white/20 bg-transparent p-4 hover:bg-white/10 has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-white/10 cursor-pointer">
+                        <RadioGroupItem value="private" id="private" className="sr-only" />
+                        <Lock className="mb-3 h-6 w-6" />
+                        Private
+                    </Label>
+                </RadioGroup>
+               </div>
+              <Button type="submit" className="w-full bg-primary hover:bg-primary/80 rounded-md animate-pulse" disabled={isLoading || isGoogleLoading || isPhoneLoading || isUsernameAvailable === false}>
                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Create account
               </Button>
