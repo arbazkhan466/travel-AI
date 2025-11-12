@@ -27,6 +27,8 @@ import { suggestUsername } from '@/ai/flows/suggest-username';
 import { useDebounce } from 'use-debounce';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { FirestorePermissionError } from '@/firebase/errors';
+import { errorEmitter } from '@/firebase/error-emitter';
 
 export default function SignupPage() {
   const router = useRouter();
@@ -86,10 +88,10 @@ export default function SignupPage() {
 
   const setupRecaptcha = useCallback(() => {
     if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
-        window.recaptchaVerifier = new RecaptchaVerifier('recaptcha-container', {
+        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
             'size': 'invisible',
             'callback': (response: any) => { /* reCAPTCHA solved */ }
-        }, auth);
+        });
     }
   }, []);
 
@@ -194,46 +196,57 @@ export default function SignupPage() {
   }
   
   const createAccount = async () => {
-      if (!formData) return;
-       try {
-            const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
-            const user = userCredential.user;
-            await sendEmailVerification(user);
+    if (!formData) return;
+    try {
+        const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
+        const user = userCredential.user;
+        await sendEmailVerification(user);
+        await updateProfile(user, { displayName: formData.fullName });
 
-            await updateProfile(user, { displayName: formData.fullName });
-            
-            const userDocRef = doc(db, "users", user.uid);
-            const usernameDocRef = doc(db, "usernames", formData.username);
+        const userData = {
+            uid: user.uid,
+            id: user.uid,
+            username: formData.username,
+            displayName: formData.fullName,
+            email: user.email,
+            photoURL: `https://picsum.photos/seed/${user.uid}/80/80`,
+            accountType: formData.accountType,
+            createdAt: serverTimestamp(),
+            lastLogin: serverTimestamp(),
+            otpVerified: true,
+            bio: '',
+            followers: [],
+            following: [],
+            trips: [],
+            preferences: [],
+        };
+        
+        const userDocRef = doc(db, "users", user.uid);
+        const usernameDocRef = doc(db, "usernames", formData.username);
 
-            const userData = {
-                uid: user.uid,
-                username: formData.username,
-                fullName: formData.fullName,
-                email: user.email,
-                profilePic: `https://picsum.photos/seed/${user.uid}/80/80`,
-                accountType: formData.accountType,
-                createdAt: serverTimestamp(),
-                lastLogin: serverTimestamp(),
-                otpVerified: true,
-                bio: '',
-                followers: [],
-                following: [],
-                trips: [],
-                preferences: [],
-            };
+        // This replaces the try/catch for Firestore writes
+        Promise.all([
+          setDoc(userDocRef, userData),
+          setDoc(usernameDocRef, { uid: user.uid })
+        ]).catch(serverError => {
+            const permissionError = new FirestorePermissionError({
+                path: 'batch-write', // Or a more specific path if possible
+                operation: 'create',
+                requestResourceData: { user: userData, username: { uid: user.uid } },
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
 
-            await setDoc(userDocRef, userData);
-            await setDoc(usernameDocRef, { uid: user.uid });
-
-            toast({ title: "Account Created!", description: "Please check your inbox to verify your email address."})
-            // Redirect is handled by the useAuth hook
-        } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Signup Failed', description: error.message });
-        } finally {
-            setIsVerifyingOtp(false);
-            setStep(1); // Reset form
-        }
-  }
+        toast({ title: "Account Created!", description: "Please check your inbox to verify your email address."})
+        // Redirect is handled by the useAuth hook after state change
+    } catch (error: any) {
+        // This will catch Firebase Auth errors (e.g., email-already-in-use)
+        toast({ variant: 'destructive', title: 'Signup Failed', description: error.message });
+    } finally {
+        setIsVerifyingOtp(false);
+        setStep(1); // Reset form
+    }
+}
 
 
    const handleGoogleLogin = async () => {
@@ -253,10 +266,11 @@ export default function SignupPage() {
 
         const userData = {
             uid: user.uid,
+            id: user.uid,
             username: finalUsername,
-            fullName: user.displayName,
+            displayName: user.displayName,
             email: user.email,
-            profilePic: user.photoURL || `https://picsum.photos/seed/${user.uid}/80/80`,
+            photoURL: user.photoURL || `https://picsum.photos/seed/${user.uid}/80/80`,
             accountType: 'public',
             createdAt: serverTimestamp(),
             lastLogin: serverTimestamp(),
@@ -267,8 +281,26 @@ export default function SignupPage() {
             trips: [],
             preferences: [],
         };
-        await setDoc(userDocRef, userData);
-        await setDoc(doc(db, "usernames", finalUsername), { uid: user.uid });
+        
+        setDoc(userDocRef, userData)
+            .catch((serverError) => {
+                const permissionError = new FirestorePermissionError({
+                  path: userDocRef.path,
+                  operation: 'create',
+                  requestResourceData: userData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
+
+        setDoc(doc(db, "usernames", finalUsername), { uid: user.uid })
+            .catch((serverError) => {
+                const permissionError = new FirestorePermissionError({
+                  path: doc(db, "usernames", finalUsername).path,
+                  operation: 'create',
+                  requestResourceData: { uid: user.uid },
+                });
+                errorEmitter.emit('permission-error', permissionError);
+            });
       }
       // Redirect is handled by useAuth hook
     } catch (error: any) {
@@ -456,5 +488,3 @@ declare global {
     recaptchaVerifier: RecaptchaVerifier;
   }
 }
-
-    

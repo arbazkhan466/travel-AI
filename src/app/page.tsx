@@ -14,7 +14,6 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { DatePicker } from '@/components/ui/date-picker';
 import { Logo } from '@/components/icons';
 import { Loader2, Mic, Users, DollarSign, Calendar, MapPin, Plane, Hotel, Sparkles, Phone, Lock, HelpCircle } from 'lucide-react';
@@ -25,6 +24,7 @@ import { db, auth } from '@/lib/firebase/client';
 import { signInWithEmailAndPassword, sendPasswordResetEmail, signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { Label } from '@/components/ui/label';
 
 
 export default function DashboardPage() {
@@ -47,10 +47,10 @@ export default function DashboardPage() {
   
   const setupRecaptcha = useCallback(() => {
     if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier('recaptcha-container', {
+      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
           'size': 'invisible',
           'callback': () => { /* reCAPTCHA solved */ }
-      }, auth);
+      });
     }
   }, []);
 
@@ -363,5 +363,3 @@ declare global {
     recaptchaVerifier: RecaptchaVerifier;
   }
 }
-
-    
