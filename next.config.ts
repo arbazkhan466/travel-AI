@@ -37,8 +37,10 @@ const nextConfig: NextConfig = {
       }
     ],
   },
+   experimental: {
+    serverActions: true,
+    typedRoutes: true,
+  },
 };
 
 export default nextConfig;
-
-    
