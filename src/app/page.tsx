@@ -20,10 +20,11 @@ import { signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup, sendPa
 import { auth, db } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Phone } from 'lucide-react';
-import { doc, getDoc, setDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, getDoc, setDoc, collection, query, where, getDocs, serverTimestamp } from 'firebase/firestore';
 import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Checkbox } from '@/components/ui/checkbox';
-import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFunctions, httpsCallable, getApp } from 'firebase/functions';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 
 export default function LoginPage() {
@@ -36,6 +37,11 @@ export default function LoginPage() {
   const [isPhoneOtpOpen, setIsPhoneOtpOpen] = useState(false);
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [otp, setOtp] = useState('');
+  
+  const [showAccountSelector, setShowAccountSelector] = useState(false);
+  const [accounts, setAccounts] = useState<any[]>([]);
+  const [selectedPassword, setSelectedPassword] = useState('');
+
 
   const setupRecaptcha = () => {
     if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
@@ -48,53 +54,85 @@ export default function LoginPage() {
     }
   }
 
-  const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
+ const handleLogin = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setIsLoading(true);
     const formData = new FormData(event.currentTarget);
     const identifier = formData.get('identifier') as string;
     const password = formData.get('password') as string;
-    
-    let email = identifier;
-
-    // Check if identifier is an email or username
-    if (!identifier.includes('@')) {
-      // It's a username, let's get the email from our cloud function
-      try {
-        const functions = getFunctions(getApp());
-        const getUserEmail = httpsCallable(functions, 'getUserEmailByUsername');
-        const result = await getUserEmail({ username: identifier });
-        const data = result.data as { email: string };
-        if (data.email) {
-          email = data.email;
-        } else {
-          throw new Error('User not found.');
-        }
-      } catch (error: any) {
-        toast({
-          variant: 'destructive',
-          title: 'Login Failed',
-          description: error.message || 'Could not find a user with that username.',
-        });
-        setIsLoading(false);
-        return;
-      }
-    }
-
 
     try {
-      await signInWithEmailAndPassword(auth, email, password);
-      // The redirect is now handled by the useAuth hook
+        let emailToSignIn = '';
+
+        if (identifier.includes('@')) {
+            // Identifier is an email
+            const usersRef = collection(db, "users");
+            const q = query(usersRef, where("email", "==", identifier));
+            const querySnapshot = await getDocs(q);
+
+            if (querySnapshot.empty) {
+                // No user found with this email, attempt direct login in case it's a primary auth email with no profile yet.
+                 emailToSignIn = identifier;
+                 await signInWithEmailAndPassword(auth, emailToSignIn, password);
+            } else if (querySnapshot.size === 1) {
+                // Single account found for this email
+                emailToSignIn = identifier;
+                await signInWithEmailAndPassword(auth, emailToSignIn, password);
+            } else {
+                // Multiple accounts found, show selector
+                setAccounts(querySnapshot.docs.map(doc => doc.data()));
+                setSelectedPassword(password);
+                setShowAccountSelector(true);
+                setIsLoading(false);
+                return;
+            }
+        } else {
+            // Identifier is a username
+            const usernameDocRef = doc(db, 'usernames', identifier);
+            const usernameDocSnap = await getDoc(usernameDocRef);
+
+            if (!usernameDocSnap.exists()) {
+                throw new Error("No user found with that username.");
+            }
+
+            const { uid } = usernameDocSnap.data();
+            const userDocRef = doc(db, 'users', uid);
+            const userDocSnap = await getDoc(userDocRef);
+
+            if (!userDocSnap.exists()) {
+                throw new Error("User profile not found.");
+            }
+            
+            emailToSignIn = userDocSnap.data().email;
+            await signInWithEmailAndPassword(auth, emailToSignIn, password);
+        }
     } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Login Failed',
-        description: 'Invalid credentials. Please try again.',
-      });
+        toast({
+            variant: 'destructive',
+            title: 'Login Failed',
+            description: error.message || 'Invalid credentials. Please try again.',
+        });
     } finally {
         setIsLoading(false);
     }
   };
+  
+  const handleAccountSelect = async (email: string) => {
+     setIsLoading(true);
+     setShowAccountSelector(false);
+     try {
+        await signInWithEmailAndPassword(auth, email, selectedPassword);
+     } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Login Failed',
+            description: 'Invalid password for the selected account.',
+        });
+     } finally {
+        setIsLoading(false);
+     }
+  }
+
 
   const handleGoogleLogin = async () => {
     setIsGoogleLoading(true);
@@ -107,15 +145,19 @@ export default function LoginPage() {
       const userDocSnap = await getDoc(userDocRef);
 
       if (!userDocSnap.exists()) {
-         const username = user.email?.split('@')[0] || `user_${user.uid.substring(0, 5)}`;
+         const username = user.email?.split('@')[0].replace(/[^a-zA-Z0-9_]/g, '') || `user_${user.uid.substring(0, 5)}`;
+         const finalUsername = !usernameDocSnap.exists() ? username : `${username}_${user.uid.substring(0,3)}`;
+         
          const userData = {
             uid: user.uid,
-            username: username,
+            username: finalUsername,
             fullName: user.displayName,
             email: user.email,
             profilePic: user.photoURL || `https://picsum.photos/seed/${user.uid}/80/80`,
             accountType: 'public',
             createdAt: serverTimestamp(),
+            lastLogin: serverTimestamp(),
+            otpVerified: true,
             bio: '',
             followers: [],
             following: [],
@@ -123,7 +165,7 @@ export default function LoginPage() {
             preferences: [],
         };
         await setDoc(userDocRef, userData);
-        const usernameDocRef = doc(db, 'usernames', username);
+        const usernameDocRef = doc(db, 'usernames', finalUsername);
         await setDoc(usernameDocRef, { uid: user.uid });
       }
       // Redirect is handled by useAuth hook
@@ -179,11 +221,13 @@ export default function LoginPage() {
              const userData = {
                 uid: user.uid,
                 username: username,
-                fullName: `User ${user.uid.substring(0, 5)}`,
+                fullName: `User ${user.uid.substring(0,5)}`,
                 email: user.email, // Can be null
                 profilePic: `https://picsum.photos/seed/${user.uid}/80/80`,
                 accountType: 'public',
                 createdAt: serverTimestamp(),
+                lastLogin: serverTimestamp(),
+                otpVerified: true,
                 bio: '',
                 followers: [],
                 following: [],
@@ -191,8 +235,7 @@ export default function LoginPage() {
                 preferences: [],
             };
             await setDoc(userDocRef, userData);
-            const usernameDocRef = doc(db, 'usernames', username);
-            await setDoc(usernameDocRef, { uid: user.uid });
+            await setDoc(doc(db, "usernames", username), { uid: user.uid });
         }
         // Redirect handled by useAuth hook
     } catch(error: any) {
@@ -245,7 +288,7 @@ export default function LoginPage() {
         />
       </div>
       <div className="flex items-center justify-center py-12">
-        <Card className="w-[400px] bg-white/10 border-white/20 backdrop-blur-sm text-white">
+        <Card className="w-[400px] bg-white/10 border-white/20 backdrop-blur-sm text-white shadow-[0_0_25px_rgba(147,112,219,0.3)]">
           <CardHeader className="text-center">
             <div className="flex justify-center items-center gap-2 mb-4">
               <Logo className="h-8 w-8 text-primary" />
@@ -286,7 +329,7 @@ export default function LoginPage() {
                     Forgot Password?
                 </Button>
               </div>
-              <Button type="submit" className="w-full bg-primary hover:bg-primary/80 rounded-md animate-pulse" disabled={isLoading || isGoogleLoading || isPhoneLoading}>
+              <Button type="submit" className="w-full bg-primary hover:bg-primary/80 rounded-md" disabled={isLoading || isGoogleLoading || isPhoneLoading}>
                 {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Login
               </Button>
@@ -353,6 +396,30 @@ export default function LoginPage() {
           </form>
         </DialogContent>
       </Dialog>
+      
+      <Dialog open={showAccountSelector} onOpenChange={setShowAccountSelector}>
+        <DialogContent className="sm:max-w-md bg-gray-900 border-white/10 text-white">
+            <DialogHeader>
+                <DialogTitle>Select Account</DialogTitle>
+                <DialogDescription>Multiple accounts are linked to this email. Which one would you like to use?</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-2 py-4">
+                {accounts.map(acc => (
+                    <button key={acc.uid} onClick={() => handleAccountSelect(acc.email)} className="w-full text-left p-3 rounded-md hover:bg-white/10 flex items-center gap-3">
+                        <Avatar>
+                            <AvatarImage src={acc.profilePic} />
+                            <AvatarFallback>{acc.username[0]}</AvatarFallback>
+                        </Avatar>
+                        <div>
+                            <p className="font-bold">{acc.username}</p>
+                            <p className="text-xs text-white/60">{acc.fullName}</p>
+                        </div>
+                    </button>
+                ))}
+            </div>
+        </DialogContent>
+      </Dialog>
+
 
       <Dialog open={isPhoneOtpOpen} onOpenChange={setIsPhoneOtpOpen}>
         <DialogContent className="sm:max-w-md bg-gray-900 border-white/10 text-white">
@@ -386,5 +453,3 @@ declare global {
     recaptchaVerifier: RecaptchaVerifier;
   }
 }
-
-    

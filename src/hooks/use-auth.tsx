@@ -6,7 +6,7 @@ import type {User} from 'firebase/auth';
 import {onAuthStateChanged} from 'firebase/auth';
 import {auth, db} from '@/lib/firebase/client';
 import {Loader2} from 'lucide-react';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 
 interface UserProfile {
@@ -42,6 +42,8 @@ export const AuthProvider = ({children}: {children: React.ReactNode}) => {
         if (docSnap.exists()) {
             const userProfile = docSnap.data() as UserProfile;
             setProfile(userProfile);
+            // Update last login
+            await updateDoc(userDocRef, { lastLogin: serverTimestamp() });
             // Redirect based on account type
             if (userProfile.accountType === 'public') {
                 router.push('/explore');
@@ -56,6 +58,7 @@ export const AuthProvider = ({children}: {children: React.ReactNode}) => {
       } else {
         setUser(null);
         setProfile(null);
+        router.push('/');
       }
       setIsLoading(false);
     });
@@ -77,5 +80,3 @@ export const AuthProvider = ({children}: {children: React.ReactNode}) => {
 };
 
 export const useAuth = () => useContext(AuthContext);
-
-    

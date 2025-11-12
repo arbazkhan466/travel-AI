@@ -23,6 +23,22 @@ const mailTransport = nodemailer.createTransport({
     },
 });
 
+async function sendEmail(email, body) {
+    const mailOptions = {
+        from: '"Let\'sTravel" <noreply@letstravel.com>',
+        to: email,
+        subject: 'Your Let\'sTravel Verification Code',
+        text: body,
+    };
+    try {
+        await mailTransport.sendMail(mailOptions);
+        console.log('Verification email sent to:', email);
+    } catch(error) {
+        console.error('There was an error while sending the email:', error);
+    }
+}
+
+
 // Helper: send push via FCM
 async function sendPushToken(token, title, body, data = {}) {
   if (!token) return null;
@@ -271,4 +287,50 @@ exports.getUserEmailByUsername = functions.https.onCall(async (data, context) =>
   }
 });
 
-    
+// ------ 8) Send OTP Email (callable) ------
+exports.sendOTP = functions.https.onCall(async (data, context) => {
+  const { email } = data;
+  if (!email) {
+    throw new functions.https.HttpsError('invalid-argument', 'Email is required.');
+  }
+  const otp = Math.floor(100000 + Math.random() * 900000).toString();
+  
+  await db.collection("otps").doc(email).set({
+    otp,
+    createdAt: admin.firestore.FieldValue.serverTimestamp(),
+  });
+
+  await sendEmail(email, `Your Let'sTravel verification code is: ${otp}`);
+  
+  return { success: true };
+});
+
+// ------ 9) Verify OTP (callable) ------
+exports.verifyOTP = functions.https.onCall(async (data, context) => {
+  const { email, otp } = data;
+  if (!email || !otp) {
+    throw new functions.https.HttpsError('invalid-argument', 'Email and OTP are required.');
+  }
+  
+  const record = await db.collection("otps").doc(email).get();
+  if (!record.exists) {
+      throw new functions.https.HttpsError('not-found', "OTP not found or expired. Please try again.");
+  }
+  
+  const otpData = record.data();
+  // OTP is valid for 5 minutes
+  const now = admin.firestore.Timestamp.now();
+  const fiveMinutesAgo = admin.firestore.Timestamp.fromMillis(now.toMillis() - (5 * 60 * 1000));
+  
+  if (otpData.createdAt < fiveMinutesAgo) {
+    throw new functions.https.HttpsError('deadline-exceeded', "OTP has expired. Please request a new one.");
+  }
+
+  if (otpData.otp === otp) {
+    // Optionally delete the OTP after verification
+    await db.collection("otps").doc(email).delete();
+    return { verified: true };
+  } else {
+    throw new functions.https.HttpsError('invalid-argument', "Invalid OTP.");
+  }
+});
