@@ -86,10 +86,10 @@ export default function SignupPage() {
 
   const setupRecaptcha = useCallback(() => {
     if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
-        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        window.recaptchaVerifier = new RecaptchaVerifier('recaptcha-container', {
             'size': 'invisible',
             'callback': (response: any) => { /* reCAPTCHA solved */ }
-        });
+        }, auth);
     }
   }, []);
 
