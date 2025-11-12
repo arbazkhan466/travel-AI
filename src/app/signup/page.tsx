@@ -16,12 +16,11 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Logo } from '@/components/icons';
-import { createUserWithEmailAndPassword, updateProfile, signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult, sendEmailVerification } from 'firebase/auth';
+import { createUserWithEmailAndPassword, updateProfile, signInWithPopup, GoogleAuthProvider, sendEmailVerification } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
 import { Loader2, Phone, Sparkles, Globe, Lock, HelpCircle, Check, X } from 'lucide-react';
 import { doc, setDoc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
-import { Dialog, DialogTrigger, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { suggestUsername } from '@/ai/flows/suggest-username';
 import { useDebounce } from 'use-debounce';
@@ -35,7 +34,6 @@ export default function SignupPage() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [isPhoneLoading, setIsPhoneLoading] = useState(false);
 
   const [username, setUsername] = useState('');
   const [debouncedUsername] = useDebounce(username, 500);
@@ -85,20 +83,6 @@ export default function SignupPage() {
     }
   }, [debouncedUsername, checkUsernameAvailability]);
 
-
-  const setupRecaptcha = useCallback(() => {
-    if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
-        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-            'size': 'invisible',
-            'callback': (response: any) => { /* reCAPTCHA solved */ }
-        });
-    }
-  }, []);
-
-  useEffect(() => {
-    setupRecaptcha();
-  }, [setupRecaptcha]);
-  
   const handleSuggestUsernames = async () => {
     if (!fullName) {
         toast({ variant: 'destructive', title: 'Full Name Required', description: 'Please enter your full name to get suggestions.' });
@@ -209,7 +193,7 @@ export default function SignupPage() {
 
       const userData = {
         uid: user.uid,
-        id: user.uid, // Add id for rule check
+        id: user.uid,
         username: formData.username,
         fullName: formData.fullName,
         email: user.email,
@@ -283,7 +267,7 @@ export default function SignupPage() {
 
         const userData = {
             uid: user.uid,
-            id: user.uid, // Add id for rule check
+            id: user.uid,
             username: finalUsername,
             displayName: user.displayName,
             email: user.email,
@@ -430,7 +414,7 @@ export default function SignupPage() {
                     </Label>
                 </RadioGroup>
                </div>
-              <Button type="submit" className="w-full bg-primary hover:bg-primary/80 rounded-md" disabled={isLoading || isGoogleLoading || isPhoneLoading || isUsernameAvailable === false}>
+              <Button type="submit" className="w-full bg-primary hover:bg-primary/80 rounded-md" disabled={isLoading || isGoogleLoading || isUsernameAvailable === false}>
                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Verify with OTP"}
               </Button>
             </form>
@@ -465,7 +449,7 @@ export default function SignupPage() {
                 <div className="flex-grow border-t border-white/20"></div>
             </div>
              <div className="grid grid-cols-1 gap-4">
-                <Button variant="outline" className="w-full bg-transparent border-white/30 hover:bg-white/20 rounded-md" type="button" onClick={handleGoogleLogin} disabled={isLoading || isGoogleLoading || isPhoneLoading}>
+                <Button variant="outline" className="w-full bg-transparent border-white/30 hover:bg-white/20 rounded-md" type="button" onClick={handleGoogleLogin} disabled={isLoading || isGoogleLoading}>
                   {isGoogleLoading ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
@@ -497,12 +481,3 @@ export default function SignupPage() {
     </>
   );
 }
-
-// This is required for Firebase Phone Auth
-declare global {
-  interface Window {
-    recaptchaVerifier: RecaptchaVerifier;
-  }
-}
-
-    

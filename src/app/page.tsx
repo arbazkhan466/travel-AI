@@ -21,7 +21,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/hooks/use-auth';
 import { doc, setDoc, getDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase/client';
-import { signInWithEmailAndPassword, sendPasswordResetEmail, signInWithPopup, GoogleAuthProvider, RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
+import { signInWithEmailAndPassword, sendPasswordResetEmail, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import { Label } from '@/components/ui/label';
@@ -33,32 +33,11 @@ export default function DashboardPage() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [isPhoneLoading, setIsPhoneLoading] = useState(false);
 
   // Login states
   const [loginIdentifier, setLoginIdentifier] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
-
-  // Phone Auth states
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [phoneOtp, setPhoneOtp] = useState('');
-  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
-  const [isPhoneModalOpen, setIsPhoneModalOpen] = useState(false);
   
-  const setupRecaptcha = useCallback(() => {
-    if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
-          'size': 'invisible',
-          'callback': () => { /* reCAPTCHA solved */ }
-      });
-    }
-  }, []);
-
-  useEffect(() => {
-    setupRecaptcha();
-  }, [setupRecaptcha]);
-
-
   async function handleQuickPlan(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!user) {
@@ -155,34 +134,6 @@ export default function DashboardPage() {
       setIsGoogleLoading(false);
     }
   };
-
-  const handlePhoneSignIn = async () => {
-    setIsPhoneLoading(true);
-    try {
-        const appVerifier = window.recaptchaVerifier;
-        const result = await signInWithPhoneNumber(auth, phoneNumber, appVerifier);
-        setConfirmationResult(result);
-        toast({ title: "OTP Sent", description: "Please check your phone for the verification code."});
-    } catch (error: any) {
-        toast({ variant: "destructive", title: "Phone Sign-in Failed", description: error.message });
-        setIsPhoneLoading(false);
-    }
-  };
-  
-  const handleVerifyPhoneOtp = async () => {
-    if (!confirmationResult) return;
-    setIsPhoneLoading(true);
-    try {
-        await confirmationResult.confirm(phoneOtp);
-        // Login successful, redirect is handled by useAuth
-        setIsPhoneModalOpen(false);
-    } catch (error: any) {
-        toast({ variant: "destructive", title: "OTP Verification Failed", description: error.message });
-    } finally {
-        setIsPhoneLoading(false);
-    }
-  }
-
 
   const handleForgotPassword = async () => {
     const email = prompt("Please enter your email address to reset your password:");
@@ -286,7 +237,7 @@ export default function DashboardPage() {
                             <div className="flex items-center justify-between">
                                 <button type="button" onClick={handleForgotPassword} className="text-xs underline text-white/70 hover:text-white">Forgot Password?</button>
                             </div>
-                            <Button type="submit" className="w-full bg-primary hover:bg-primary/80" disabled={isLoading || isGoogleLoading || isPhoneLoading}>
+                            <Button type="submit" className="w-full bg-primary hover:bg-primary/80" disabled={isLoading || isGoogleLoading}>
                                 {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : "Login"}
                             </Button>
                         </form>
@@ -296,7 +247,7 @@ export default function DashboardPage() {
                             <div className="flex-grow border-t border-white/20"></div>
                         </div>
                         <div className="grid grid-cols-1 gap-4">
-                            <Button variant="outline" className="w-full bg-transparent border-white/30 hover:bg-white/20 rounded-md" onClick={handleGoogleLogin} disabled={isLoading || isGoogleLoading || isPhoneLoading}>
+                            <Button variant="outline" className="w-full bg-transparent border-white/30 hover:bg-white/20 rounded-md" onClick={handleGoogleLogin} disabled={isLoading || isGoogleLoading}>
                             {isGoogleLoading ? (
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                 ) : (
@@ -304,38 +255,6 @@ export default function DashboardPage() {
                                 )}
                             Continue with Google
                             </Button>
-                            <Dialog open={isPhoneModalOpen} onOpenChange={setIsPhoneModalOpen}>
-                                <DialogTrigger asChild>
-                                    <Button variant="outline" className="w-full bg-transparent border-white/30 hover:bg-white/20 rounded-md" disabled={isLoading || isGoogleLoading || isPhoneLoading}>
-                                        <Phone className="mr-2 h-4 w-4" /> Phone
-                                    </Button>
-                                </DialogTrigger>
-                                <DialogContent className="sm:max-w-md bg-black/50 border-white/20 backdrop-blur-lg text-white">
-                                    <DialogHeader>
-                                        <DialogTitle>Sign in with Phone</DialogTitle>
-                                        <DialogDescription>Enter your phone number to receive an OTP.</DialogDescription>
-                                    </DialogHeader>
-                                    <div className="space-y-4">
-                                        {!confirmationResult ? (
-                                            <>
-                                                <Label htmlFor="phone-number">Phone Number</Label>
-                                                <Input id="phone-number" type="tel" placeholder="+1 123 456 7890" value={phoneNumber} onChange={e => setPhoneNumber(e.target.value)} className="bg-white/10"/>
-                                                <Button onClick={handlePhoneSignIn} disabled={isPhoneLoading} className="w-full">
-                                                    {isPhoneLoading ? <Loader2 className="h-4 w-4 animate-spin"/> : "Send OTP"}
-                                                </Button>
-                                            </>
-                                        ) : (
-                                             <>
-                                                <Label htmlFor="otp">Enter OTP</Label>
-                                                <Input id="otp" type="text" placeholder="123456" value={phoneOtp} onChange={e => setPhoneOtp(e.target.value)} className="bg-white/10"/>
-                                                <Button onClick={handleVerifyPhoneOtp} disabled={isPhoneLoading} className="w-full">
-                                                    {isPhoneLoading ? <Loader2 className="h-4 w-4 animate-spin"/> : "Verify OTP & Login"}
-                                                </Button>
-                                            </>
-                                        )}
-                                    </div>
-                                </DialogContent>
-                            </Dialog>
                         </div>
                         <div className="mt-4 text-center text-sm">
                             Don't have an account?{' '}
@@ -356,12 +275,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-// This is required for Firebase Phone Auth
-declare global {
-  interface Window {
-    recaptchaVerifier: RecaptchaVerifier;
-  }
-}
-
-    
