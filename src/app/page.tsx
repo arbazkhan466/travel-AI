@@ -47,10 +47,10 @@ export default function DashboardPage() {
   
   const setupRecaptcha = useCallback(() => {
     if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
-      window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+      window.recaptchaVerifier = new RecaptchaVerifier('recaptcha-container', {
           'size': 'invisible',
           'callback': () => { /* reCAPTCHA solved */ }
-      });
+      }, auth);
     }
   }, []);
 
@@ -363,3 +363,5 @@ declare global {
     recaptchaVerifier: RecaptchaVerifier;
   }
 }
+
+    

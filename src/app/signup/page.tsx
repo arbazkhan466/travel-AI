@@ -88,10 +88,10 @@ export default function SignupPage() {
 
   const setupRecaptcha = useCallback(() => {
     if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
-        window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
+        window.recaptchaVerifier = new RecaptchaVerifier('recaptcha-container', {
             'size': 'invisible',
             'callback': (response: any) => { /* reCAPTCHA solved */ }
-        });
+        }, auth);
     }
   }, []);
 
@@ -198,55 +198,75 @@ export default function SignupPage() {
   const createAccount = async () => {
     if (!formData) return;
     try {
-        const userCredential = await createUserWithEmailAndPassword(auth, formData.email, formData.password);
-        const user = userCredential.user;
-        await sendEmailVerification(user);
-        await updateProfile(user, { displayName: formData.fullName });
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        formData.email,
+        formData.password
+      );
+      const user = userCredential.user;
+      await sendEmailVerification(user);
+      await updateProfile(user, { displayName: formData.fullName });
 
-        const userData = {
-            uid: user.uid,
-            id: user.uid,
-            username: formData.username,
-            displayName: formData.fullName,
-            email: user.email,
-            photoURL: `https://picsum.photos/seed/${user.uid}/80/80`,
-            accountType: formData.accountType,
-            createdAt: serverTimestamp(),
-            lastLogin: serverTimestamp(),
-            otpVerified: true,
-            bio: '',
-            followers: [],
-            following: [],
-            trips: [],
-            preferences: [],
-        };
-        
-        const userDocRef = doc(db, "users", user.uid);
-        const usernameDocRef = doc(db, "usernames", formData.username);
+      const userData = {
+        uid: user.uid,
+        username: formData.username,
+        fullName: formData.fullName,
+        email: user.email,
+        profilePic: `https://picsum.photos/seed/${user.uid}/80/80`,
+        accountType: formData.accountType,
+        createdAt: serverTimestamp(),
+        lastLogin: serverTimestamp(),
+        otpVerified: true,
+        bio: '',
+        followers: [],
+        following: [],
+        trips: [],
+        preferences: [],
+      };
 
-        // This replaces the try/catch for Firestore writes
-        Promise.all([
-          setDoc(userDocRef, userData),
-          setDoc(usernameDocRef, { uid: user.uid })
-        ]).catch(serverError => {
-            const permissionError = new FirestorePermissionError({
-                path: 'batch-write', // Or a more specific path if possible
-                operation: 'create',
-                requestResourceData: { user: userData, username: { uid: user.uid } },
-            });
-            errorEmitter.emit('permission-error', permissionError);
+      const userDocRef = doc(db, 'users', user.uid);
+      const usernameDocRef = doc(db, 'usernames', formData.username);
+
+      const batch = [
+        setDoc(userDocRef, userData),
+        setDoc(usernameDocRef, { uid: user.uid }),
+      ];
+
+      await Promise.all(batch).catch((serverError) => {
+        // This is the correct way to handle permission errors now.
+        const permissionError = new FirestorePermissionError({
+          path: 'batch-write: /users and /usernames',
+          operation: 'create',
+          requestResourceData: {
+            user: userData,
+            username: { uid: user.uid },
+          },
         });
+        errorEmitter.emit('permission-error', permissionError);
+        // We re-throw the original error if we don't want to swallow it,
+        // but the important part is emitting our detailed one.
+        throw serverError;
+      });
 
-        toast({ title: "Account Created!", description: "Please check your inbox to verify your email address."})
-        // Redirect is handled by the useAuth hook after state change
+      toast({
+        title: 'Account Created!',
+        description: 'Please check your inbox to verify your email address.',
+      });
+      router.push('/plan');
     } catch (error: any) {
-        // This will catch Firebase Auth errors (e.g., email-already-in-use)
-        toast({ variant: 'destructive', title: 'Signup Failed', description: error.message });
+      // This will catch Firebase Auth errors (e.g., email-already-in-use) or re-thrown Firestore errors.
+      if (!errorEmitter.listenerCount('permission-error')) {
+          toast({
+            variant: 'destructive',
+            title: 'Signup Failed',
+            description: error.message,
+          });
+      }
     } finally {
-        setIsVerifyingOtp(false);
-        setStep(1); // Reset form
+      setIsVerifyingOtp(false);
+      setStep(1); // Reset form
     }
-}
+  };
 
 
    const handleGoogleLogin = async () => {
@@ -488,3 +508,5 @@ declare global {
     recaptchaVerifier: RecaptchaVerifier;
   }
 }
+
+    
