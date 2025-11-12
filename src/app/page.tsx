@@ -304,7 +304,7 @@ export default function DashboardPage() {
                                 )}
                             Continue with Google
                             </Button>
-                            <Dialog>
+                            <Dialog open={isPhoneModalOpen} onOpenChange={setIsPhoneModalOpen}>
                                 <DialogTrigger asChild>
                                     <Button variant="outline" className="w-full bg-transparent border-white/30 hover:bg-white/20 rounded-md" disabled={isLoading || isGoogleLoading || isPhoneLoading}>
                                         <Phone className="mr-2 h-4 w-4" /> Phone
@@ -363,3 +363,5 @@ declare global {
     recaptchaVerifier: RecaptchaVerifier;
   }
 }
+
+    

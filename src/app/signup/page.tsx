@@ -84,14 +84,18 @@ export default function SignupPage() {
   }, [debouncedUsername, checkUsernameAvailability]);
 
 
-  const setupRecaptcha = () => {
+  const setupRecaptcha = useCallback(() => {
     if (typeof window !== 'undefined' && !window.recaptchaVerifier) {
         window.recaptchaVerifier = new RecaptchaVerifier(auth, 'recaptcha-container', {
             'size': 'invisible',
             'callback': (response: any) => { /* reCAPTCHA solved */ }
         });
     }
-  }
+  }, []);
+
+  useEffect(() => {
+    setupRecaptcha();
+  }, [setupRecaptcha]);
   
   const handleSuggestUsernames = async () => {
     if (!fullName) {
@@ -452,3 +456,5 @@ declare global {
     recaptchaVerifier: RecaptchaVerifier;
   }
 }
+
+    
