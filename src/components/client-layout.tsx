@@ -4,7 +4,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { MainSidebar } from './main-sidebar';
 import { Button } from './ui/button';
-import { Sheet, SheetContent, SheetTrigger } from './ui/sheet';
+import { Sheet, SheetContent, SheetTrigger, SheetHeader, SheetTitle, SheetDescription } from './ui/sheet';
 import {
   Bell,
   Menu,
@@ -84,6 +84,12 @@ function MainLayout({ children }: { children: React.ReactNode }) {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="flex flex-col p-0">
+                <SheetHeader className="sr-only">
+                  <SheetTitle>Navigation Menu</SheetTitle>
+                  <SheetDescription>
+                    Navigate through the app sections like planning, trips, explore, and more.
+                  </SheetDescription>
+                </SheetHeader>
                 <MainSidebar isMobile={true} />
               </SheetContent>
             </Sheet>
