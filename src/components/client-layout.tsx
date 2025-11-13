@@ -84,12 +84,6 @@ function MainLayout({ children }: { children: React.ReactNode }) {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="flex flex-col p-0">
-                <SheetHeader className="sr-only">
-                  <SheetTitle>Navigation Menu</SheetTitle>
-                  <SheetDescription>
-                    Navigate through the app sections like planning, trips, explore, and more.
-                  </SheetDescription>
-                </SheetHeader>
                 <MainSidebar isMobile={true} />
               </SheetContent>
             </Sheet>
@@ -183,7 +177,7 @@ function MainLayout({ children }: { children: React.ReactNode }) {
 
 export default function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const noUiRoutes = ['/', '/signup'];
+  const noUiRoutes = ['/', '/signup', '/explore'];
   const showUi = !noUiRoutes.includes(pathname);
 
   return (
