@@ -164,7 +164,6 @@ export default function DashboardPage() {
 
   return (
     <div className="w-full min-h-screen home-bg text-white">
-        <div id="recaptcha-container"></div>
         <header className="absolute top-0 left-0 right-0 p-4 flex justify-between items-center z-10">
             <div className="flex items-center gap-2">
                 <Logo className="h-8 w-8 text-white"/>
@@ -275,3 +274,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
