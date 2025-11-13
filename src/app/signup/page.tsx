@@ -19,12 +19,11 @@ import { Logo } from '@/components/icons';
 import { createUserWithEmailAndPassword, updateProfile, signInWithPopup, GoogleAuthProvider, sendEmailVerification } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase/client';
 import { useToast } from '@/hooks/use-toast';
-import { Loader2, Phone, Sparkles, Globe, Lock, HelpCircle, Check, X } from 'lucide-react';
+import { Loader2, Sparkles, Globe, Lock, HelpCircle, Check, X } from 'lucide-react';
 import { doc, setDoc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { suggestUsername } from '@/ai/flows/suggest-username';
 import { useDebounce } from 'use-debounce';
-import { getFunctions, httpsCallable } from 'firebase/functions';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -44,16 +43,7 @@ export default function SignupPage() {
   const [isSuggestingUsernames, setIsSuggestingUsernames] = useState(false);
   
   const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
   const [interests, setInterests] = useState('');
-
-  // Step management
-  const [step, setStep] = useState(1); // 1: Form, 2: OTP
-  const [otp, setOtp] = useState('');
-  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
-  
-  const [formData, setFormData] = useState<any>(null);
-
 
   const checkUsernameAvailability = useCallback(async (uname: string) => {
     if (uname.length < 4) {
@@ -120,8 +110,13 @@ export default function SignupPage() {
     }
 
     const form = new FormData(event.currentTarget);
+    const email = form.get('email') as string;
     const password = form.get('password') as string;
     const confirmPassword = form.get('confirm-password') as string;
+    const currentUsername = form.get('username') as string;
+    const currentFullName = form.get('fullName') as string;
+    const accountType = form.get('accountType') as string;
+
 
     if (password !== confirmPassword) {
       toast({ variant: 'destructive', title: 'Signup Failed', description: 'Passwords do not match.' });
@@ -133,75 +128,28 @@ export default function SignupPage() {
         setIsLoading(false);
         return;
     }
-
-    const currentFormData = {
-        email: form.get('email') as string,
-        password: password,
-        username: form.get('username') as string,
-        fullName: form.get('fullName') as string,
-        accountType: form.get('accountType') as string,
-    };
-    setFormData(currentFormData);
-
-    try {
-        const functions = getFunctions(auth.app);
-        const sendOTP = httpsCallable(functions, 'sendOTP');
-        await sendOTP({ email: currentFormData.email });
-
-        toast({ title: 'OTP Sent', description: 'A 6-digit code has been sent to your email.' });
-        setStep(2); // Move to OTP step
-    } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Failed to Send OTP', description: error.message });
-    } finally {
-        setIsLoading(false);
-    }
-  };
-  
-  const handleOtpVerification = async () => {
-    if (!formData) return;
-    setIsVerifyingOtp(true);
     
-    try {
-        const functions = getFunctions(auth.app);
-        const verifyOTP = httpsCallable(functions, 'verifyOTP');
-        const result = await verifyOTP({ email: formData.email, otp });
-        
-        if ((result.data as any).verified) {
-             toast({ title: 'OTP Verified!', description: 'Creating your account...' });
-             await createAccount();
-        } else {
-            throw new Error('Invalid OTP');
-        }
-
-    } catch (error: any) {
-        toast({ variant: 'destructive', title: 'Verification Failed', description: error.message || 'Incorrect or expired OTP.' });
-        setIsVerifyingOtp(false);
-    }
-  }
-  
-  const createAccount = async () => {
-    if (!formData) return;
     try {
       const userCredential = await createUserWithEmailAndPassword(
         auth,
-        formData.email,
-        formData.password
+        email,
+        password
       );
       const user = userCredential.user;
       await sendEmailVerification(user);
-      await updateProfile(user, { displayName: formData.fullName });
+      await updateProfile(user, { displayName: currentFullName });
 
       const userData = {
         uid: user.uid,
         id: user.uid,
-        username: formData.username,
-        displayName: formData.fullName,
+        username: currentUsername,
+        displayName: currentFullName,
         email: user.email,
         photoURL: `https://picsum.photos/seed/${user.uid}/80/80`,
-        accountType: formData.accountType,
+        accountType: accountType,
         createdAt: serverTimestamp(),
         lastLogin: serverTimestamp(),
-        otpVerified: true,
+        otpVerified: false, // OTP is no longer used, but keeping field for schema consistency if needed
         bio: '',
         followers: [],
         following: [],
@@ -210,7 +158,7 @@ export default function SignupPage() {
       };
 
       const userDocRef = doc(db, 'users', user.uid);
-      const usernameDocRef = doc(db, 'usernames', formData.username);
+      const usernameDocRef = doc(db, 'usernames', currentUsername);
 
       const batch = writeBatch(db);
       batch.set(userDocRef, userData);
@@ -244,11 +192,9 @@ export default function SignupPage() {
           });
         }
     } finally {
-      setIsVerifyingOtp(false);
-      setStep(1); // Reset form
+        setIsLoading(false);
     }
   };
-
 
    const handleGoogleLogin = async () => {
     setIsGoogleLoading(true);
@@ -275,7 +221,7 @@ export default function SignupPage() {
             accountType: 'public',
             createdAt: serverTimestamp(),
             lastLogin: serverTimestamp(),
-            otpVerified: true,
+            otpVerified: true, // Google login is considered verified
             bio: '',
             followers: [],
             following: [],
@@ -327,27 +273,10 @@ export default function SignupPage() {
             </div>
             <CardTitle className="text-2xl font-bold">Create an Account</CardTitle>
             <CardDescription className="text-white/80">
-              {step === 1 ? "Enter your information to get started." : "Verify your email to continue."}
+              Enter your information to get started.
             </CardDescription>
-            <div className="flex w-full justify-center items-center gap-2 pt-4">
-                <div className={`flex items-center gap-2 ${step >= 1 ? 'text-primary' : 'text-white/50'}`}>
-                    <div className={`h-6 w-6 rounded-full flex items-center justify-center text-sm ${step >= 1 ? 'bg-primary text-white' : 'bg-white/20'}`}>1</div>
-                    <span className="text-xs">Details</span>
-                </div>
-                <div className={`flex-1 h-0.5 ${step > 1 ? 'bg-primary' : 'bg-white/20'}`}></div>
-                <div className={`flex items-center gap-2 ${step >= 2 ? 'text-primary' : 'text-white/50'}`}>
-                    <div className={`h-6 w-6 rounded-full flex items-center justify-center text-sm ${step >= 2 ? 'bg-primary text-white' : 'bg-white/20'}`}>2</div>
-                    <span className="text-xs">Verify</span>
-                </div>
-                 <div className={`flex-1 h-0.5 ${step > 2 ? 'bg-primary' : 'bg-white/20'}`}></div>
-                <div className={`flex items-center gap-2 ${step >= 3 ? 'text-primary' : 'text-white/50'}`}>
-                     <div className={`h-6 w-6 rounded-full flex items-center justify-center text-sm ${step >= 3 ? 'bg-primary text-white' : 'bg-white/20'}`}>3</div>
-                    <span className="text-xs">Welcome</span>
-                </div>
-            </div>
           </CardHeader>
           <CardContent>
-            {step === 1 && (
             <form onSubmit={handleFormSubmit} className="grid gap-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
@@ -387,7 +316,7 @@ export default function SignupPage() {
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="email">Email</Label>
-                <Input id="email" name="email" type="email" placeholder="m@example.com" required className="bg-white/10 border-white/20 rounded-md focus:shadow-[0_0_15px_rgba(147,112,219,0.5)] transition-shadow" value={email} onChange={e => setEmail(e.target.value)} />
+                <Input id="email" name="email" type="email" placeholder="m@example.com" required className="bg-white/10 border-white/20 rounded-md focus:shadow-[0_0_15px_rgba(147,112,219,0.5)] transition-shadow" />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="grid gap-2">
@@ -415,34 +344,10 @@ export default function SignupPage() {
                 </RadioGroup>
                </div>
               <Button type="submit" className="w-full bg-primary hover:bg-primary/80 rounded-md" disabled={isLoading || isGoogleLoading || isUsernameAvailable === false}>
-                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Verify with OTP"}
+                {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Create Account"}
               </Button>
             </form>
-            )}
             
-            {step === 2 && (
-                <div className="space-y-4">
-                    <p className="text-center text-sm text-white/80">
-                        Enter the 6-digit code sent to <strong>{formData?.email}</strong>.
-                    </p>
-                    <Input 
-                        value={otp}
-                        onChange={(e) => setOtp(e.target.value)}
-                        placeholder="123456" 
-                        required 
-                        className="bg-white/10 border-white/20 rounded-md text-center text-lg tracking-[1em] h-14"
-                        maxLength={6}
-                    />
-                    <div className="flex gap-2">
-                        <Button variant="ghost" onClick={() => setStep(1)} className="w-full">Back</Button>
-                         <Button onClick={handleOtpVerification} className="w-full" disabled={isVerifyingOtp || otp.length < 6}>
-                            {isVerifyingOtp ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : "Create Account"}
-                         </Button>
-                    </div>
-                    <p className="text-xs text-center text-white/50">Didn't receive the code? <button className="underline">Resend</button></p>
-                </div>
-            )}
-
              <div className="my-4 flex items-center">
                 <div className="flex-grow border-t border-white/20"></div>
                 <span className="flex-shrink mx-4 text-white/60 text-sm">OR</span>
