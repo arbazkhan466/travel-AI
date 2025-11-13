@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import Image from "next/image";
-import { Plane, Hotel, Car, Train, Bus, User, Calendar, ExternalLink, Building, Users } from 'lucide-react';
+import { Plane, Hotel, Car, Train, Bus, User, Calendar, ExternalLink, Building, Users, MapPin, Utensils } from 'lucide-react';
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
