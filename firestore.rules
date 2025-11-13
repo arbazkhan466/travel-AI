@@ -39,13 +39,16 @@ service cloud.firestore {
       }
     }
 
+    // Rules for the top-level 'posts' collection
     match /posts/{postId} {
       // Allow any authenticated user to list posts for the feed.
-      // Individual post reads are still protected by the get rule.
+      // Individual post reads are still protected by the get rule below.
       allow list: if request.auth != null;
       
-      // Allow reading a single post if the author's account is public, or if you are the author.
-      allow get: if get(/databases/$(database)/documents/users/$(resource.data.userId)).data.accountType == 'public' || request.auth.uid == resource.data.userId;
+      // Allow reading a single post ('get') only if the author's account is public,
+      // or if the person requesting is the author of the post.
+      allow get: if get(/databases/$(database)/documents/users/$(resource.data.userId)).data.accountType == 'public' 
+                  || request.auth.uid == resource.data.userId;
 
       // Allow creating a post if you are the author specified in the document.
       allow create: if request.auth.uid == request.resource.data.userId;
