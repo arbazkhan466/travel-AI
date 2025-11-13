@@ -34,6 +34,8 @@ import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { useParams } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
+import { errorEmitter } from "@/firebase/error-emitter"
+import { FirestorePermissionError } from "@/firebase/errors"
 
 interface Booking {
   id: string;
@@ -123,7 +125,8 @@ export default function TripDetailPage() {
             }
             setIsLoading(false);
         }, (error) => {
-            console.error("Error fetching trip details:", error);
+            const permissionError = new FirestorePermissionError({ path: userDocRef.path, operation: 'get' });
+            errorEmitter.emit('permission-error', permissionError);
             setTrip(null);
             setIsLoading(false);
         });
@@ -278,5 +281,3 @@ export default function TripDetailPage() {
     </>
   )
 }
-
-    

@@ -27,6 +27,8 @@ import {
 import { Loader2, UserCheck, UserX, MapPin } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 interface UserProfile {
   uid: string;
@@ -72,7 +74,8 @@ export default function FriendsPage() {
       setFriendRequests(requestsData);
       setIsLoadingRequests(false);
     }, (error) => {
-      console.error("Error fetching friend requests: ", error);
+      const permissionError = new FirestorePermissionError({ path: requestsRef.path, operation: 'list' });
+      errorEmitter.emit('permission-error', permissionError);
       setIsLoadingRequests(false);
     });
     return () => unsubscribe();
@@ -115,7 +118,8 @@ export default function FriendsPage() {
         setIsLoadingFriends(false);
       }
     }, (error) => {
-      console.error("Error fetching friends list: ", error);
+      const permissionError = new FirestorePermissionError({ path: friendsRef.path, operation: 'list' });
+      errorEmitter.emit('permission-error', permissionError);
       setIsLoadingFriends(false);
     });
     return () => unsubscribe();
@@ -259,5 +263,3 @@ export default function FriendsPage() {
     </>
   );
 }
-
-    

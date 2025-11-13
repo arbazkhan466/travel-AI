@@ -18,6 +18,8 @@ import { db } from "@/lib/firebase/client"
 import { useParams } from "next/navigation"
 import { useToast } from "@/hooks/use-toast";
 import Link from "next/link";
+import { errorEmitter } from "@/firebase/error-emitter"
+import { FirestorePermissionError } from "@/firebase/errors"
 
 const rewards = [
     { icon: Star, name: 'First Trip', color: 'text-yellow-500' },
@@ -72,7 +74,8 @@ export default function PublicProfilePage() {
             }
             setIsLoading(false);
         }, (error) => {
-            console.error("Error fetching user profile:", error);
+            const permissionError = new FirestorePermissionError({ path: userDocRef.path, operation: 'get' });
+            errorEmitter.emit('permission-error', permissionError);
             setIsLoading(false);
         });
 
@@ -85,6 +88,9 @@ export default function PublicProfilePage() {
         const friendDocRef = doc(db, `users/${currentUser.uid}/friends`, uid);
         const unsub = onSnapshot(friendDocRef, (doc) => {
             setIsFriend(doc.exists());
+        }, (error) => {
+            const permissionError = new FirestorePermissionError({ path: friendDocRef.path, operation: 'get' });
+            errorEmitter.emit('permission-error', permissionError);
         });
         return () => unsub();
 

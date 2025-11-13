@@ -122,7 +122,7 @@ export default function ExplorePage() {
         });
 
         return () => unsubscribe();
-    }, [toast]);
+    }, []);
     
     useEffect(() => {
         if (isAuthLoading) {
@@ -146,6 +146,9 @@ export default function ExplorePage() {
                         streak: data.streak || Math.floor(Math.random() * 50), // mock
                     })
                 }
+            }, (error) => {
+                 const permissionError = new FirestorePermissionError({ path: userDocRef.path, operation: 'get' });
+                 errorEmitter.emit('permission-error', permissionError);
             });
 
             // Fetch all other users
@@ -168,7 +171,8 @@ export default function ExplorePage() {
                 setAllUsers(usersData);
                 setIsLoadingUsers(false);
             }, (error) => {
-                console.error("Error fetching all users:", error);
+                const permissionError = new FirestorePermissionError({ path: 'users', operation: 'list' });
+                errorEmitter.emit('permission-error', permissionError);
                 setIsLoadingUsers(false);
             });
             return () => {
@@ -347,6 +351,9 @@ export default function ExplorePage() {
             const friendDocRef = doc(db, `users/${user.uid}/friends`, targetUser.uid);
             const unsub = onSnapshot(friendDocRef, (doc) => {
                 setIsFriend(doc.exists());
+            }, (error) => {
+                const permissionError = new FirestorePermissionError({ path: friendDocRef.path, operation: 'get' });
+                errorEmitter.emit('permission-error', permissionError);
             });
             return () => unsub();
         }, [targetUser.uid, user]);

@@ -19,6 +19,8 @@ import { useEffect, useState } from "react";
 import { doc, getDoc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase/client";
 import { format } from "date-fns";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
 // Define a type for the booking structure
 interface Booking {
@@ -109,7 +111,8 @@ export default function TripsPage() {
             }
             setIsLoading(false);
         }, (error) => {
-            console.error("Error fetching trips:", error);
+            const permissionError = new FirestorePermissionError({ path: userDocRef.path, operation: 'get' });
+            errorEmitter.emit('permission-error', permissionError);
             setIsLoading(false);
         });
 
@@ -117,6 +120,7 @@ export default function TripsPage() {
         return () => unsubscribe();
     } else {
         // If there's no user, we are not loading.
+        setTrips([]);
         setIsLoading(false);
     }
   }, [user]);

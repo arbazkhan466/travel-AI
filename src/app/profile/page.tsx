@@ -20,6 +20,8 @@ import { doc, getDoc, setDoc, updateDoc, onSnapshot } from "firebase/firestore"
 import { db } from "@/lib/firebase/client"
 import { useToast } from "@/hooks/use-toast"
 import { updateProfile } from "firebase/auth"
+import { errorEmitter } from "@/firebase/error-emitter"
+import { FirestorePermissionError } from "@/firebase/errors"
 
 const rewards = [
     { icon: Star, name: 'First Trip', color: 'text-yellow-500' },
@@ -81,8 +83,8 @@ export default function ProfilePage() {
             }
             setIsLoading(false);
         }, (error) => {
-            console.error("Error fetching user profile:", error);
-            // If there's an error (e.g., offline), fallback to auth data
+            const permissionError = new FirestorePermissionError({ path: userDocRef.path, operation: 'get' });
+            errorEmitter.emit('permission-error', permissionError);
             initializeProfile(user);
             setIsLoading(false);
         });
