@@ -19,6 +19,8 @@ import { collection, addDoc, serverTimestamp, query, orderBy, onSnapshot, doc, s
 import { useAuth } from '@/hooks/use-auth';
 import { Textarea } from '@/components/ui/textarea';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const stories = [
   { user: 'You', avatar: 'https://picsum.photos/id/237/80/80', isOwn: true },
@@ -111,8 +113,11 @@ export default function ExplorePage() {
             setFeedItems(posts);
             setIsLoadingFeed(false);
         }, (error) => {
-            console.error("Error fetching posts: ", error);
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not fetch feed.' });
+            const permissionError = new FirestorePermissionError({
+              path: 'posts',
+              operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
             setIsLoadingFeed(false);
         });
 
@@ -288,16 +293,25 @@ export default function ExplorePage() {
                 comments: 0,
                 location: 'Unknown Location', // Could be added from user input or geolocation
             };
-            await addDoc(collection(db, 'posts'), {
+            const newPostRef = await addDoc(collection(db, 'posts'), {
                 ...newPost,
                 createdAt: serverTimestamp()
+            }).catch(serverError => {
+                const permissionError = new FirestorePermissionError({
+                  path: 'posts',
+                  operation: 'create',
+                  requestResourceData: newPost,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+                throw serverError; // re-throw to stop further execution
             });
 
             toast({ title: 'Success!', description: 'Your post has been shared.' });
             resetPostCreation();
         } catch (error) {
+            // This will catch the re-thrown error from the permission error handler
+            // or any other errors during the process. We don't need to double-toast.
             console.error("Error creating post:", error);
-            toast({ variant: 'destructive', title: 'Error', description: 'Could not share your post.' });
         } finally {
             setIsPosting(false);
         }
