@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -19,7 +18,7 @@ import { generatePersonalizedItinerary } from '@/ai/flows/generate-personalized-
 import { generateInteractiveTravelPlan } from '@/ai/flows/generate-interactive-travel-plan';
 import { planTripWithVoiceCommands } from '@/ai/flows/plan-trip-with-voice-commands';
 import { generateDetailedTripPlan } from '@/ai/flows/generate-detailed-trip-plan';
-import { Bot, Loader2, Mic, Save, Map, RefreshCw } from 'lucide-react';
+import { Bot, Loader2, Mic, Save, Map, RefreshCw, Navigation, ExternalLink, Plane, Hotel, Bus, Car, Utensils, Bike } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { doc, updateDoc, arrayUnion, setDoc, getDoc } from 'firebase/firestore';
@@ -54,6 +53,37 @@ const getDestinationFromPlan = (plan: any): string => {
 }
 
 type GeneratorFunction = (input: any) => Promise<{ itinerary?: string; plan?: string }>;
+
+const BookingShortcuts = ({ destination }: { destination: string }) => {
+  const bookingLinks = [
+    { label: 'Flights', icon: Plane, url: `https://www.makemytrip.com/flights/` },
+    { label: 'Hotels', icon: Hotel, url: `https://www.booking.com/searchresults.html?ss=${destination}` },
+    { label: 'Buses', icon: Bus, url: `https://www.redbus.in` },
+    { label: 'Cabs', icon: Car, url: `https://m.uber.com` },
+    { label: 'Restaurants', icon: Utensils, url: `https://www.google.com/maps/search/${destination}+restaurants` },
+    { label: 'Bikes', icon: Bike, url: `https://www.rapido.bike` },
+  ];
+
+  return (
+    <Card className="mt-6">
+      <CardHeader>
+        <CardTitle className="font-headline">Book Your Essentials</CardTitle>
+        <CardDescription>Quick links to book everything you need for your trip to {destination}.</CardDescription>
+      </CardHeader>
+      <CardContent className="grid grid-cols-2 md:grid-cols-3 gap-4">
+        {bookingLinks.map(({ label, icon: Icon, url }) => (
+          <a key={label} href={url} target="_blank" rel="noopener noreferrer">
+            <Button variant="outline" className="w-full h-20 flex-col gap-2 text-base">
+              <Icon className="h-6 w-6" />
+              <span>{label}</span>
+            </Button>
+          </a>
+        ))}
+      </CardContent>
+    </Card>
+  );
+};
+
 
 export default function PlanPage() {
   const { user } = useAuth();
@@ -256,7 +286,8 @@ export default function PlanPage() {
   
   const ResultDisplay = ({ isLoading, result, plan }: { isLoading: boolean; result: string; plan: any }) => {
     const destination = getDestinationFromPlan(plan);
-    const mapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${encodeURIComponent(destination)}&zoom=10&size=800x600&maptype=roadmap&markers=color:red%7Clabel:D%7C${encodeURIComponent(destination)}&key=${process.env.NEXT_PUBLIC_FIREBASE_API_KEY}`;
+    const encodedDestination = encodeURIComponent(destination);
+    const mapUrl = `https://maps.googleapis.com/maps/api/staticmap?center=${encodedDestination}&zoom=10&size=800x600&maptype=roadmap&markers=color:red%7Clabel:D%7C${encodedDestination}&key=${process.env.NEXT_PUBLIC_FIREBASE_API_KEY}`;
 
 
     return (
@@ -267,55 +298,61 @@ export default function PlanPage() {
             </div>
         ) : result ? (
             <div className="grid md:grid-cols-2 gap-6 items-start">
-            <Card>
-                <CardHeader>
-                <div className="flex justify-between items-center">
-                    <CardTitle className="flex items-center gap-2 font-headline">
-                    <Bot /> AI Generated Plan
-                    </CardTitle>
-                    <div className="flex items-center gap-2">
-                         <Button variant="outline" size="sm" onClick={handleRegenerate} disabled={isLoading}>
-                            <RefreshCw className="mr-2 h-4 w-4" />
-                            Regenerate
-                        </Button>
-                        <Button size="sm" onClick={handleSavePlan} disabled={isSaving}>
-                            {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
-                            Save Trip
-                        </Button>
+              <div>
+                <Card>
+                    <CardHeader>
+                    <div className="flex justify-between items-center">
+                        <CardTitle className="flex items-center gap-2 font-headline">
+                        <Bot /> AI Generated Plan
+                        </CardTitle>
+                        <div className="flex items-center gap-2">
+                            <Button variant="outline" size="sm" onClick={handleRegenerate} disabled={isLoading}>
+                                <RefreshCw className="mr-2 h-4 w-4" />
+                                Regenerate
+                            </Button>
+                            <Button size="sm" onClick={handleSavePlan} disabled={isSaving}>
+                                {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+                                Save Trip
+                            </Button>
+                        </div>
                     </div>
-                </div>
-                <CardDescription>Here's what the AI came up with. You can edit the plan below before saving.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                <Textarea
-                    value={editedPlan}
-                    onChange={(e) => setEditedPlan(e.target.value)}
-                    className="min-h-[400px] font-body text-sm"
-                    placeholder="Your generated plan will appear here. Edit it as you like."
-                />
-                </CardContent>
-            </Card>
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2 font-headline">
-                        <Map /> Navigation Map
-                    </CardTitle>
-                    <CardDescription>A visual overview of your destination.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="aspect-video w-full rounded-lg overflow-hidden bg-muted">
-                        <Image 
-                            src={mapUrl}
-                            alt={`Map of ${destination}`}
-                            width={800}
-                            height={600}
-                            className="w-full h-full object-cover"
-                            data-ai-hint="city map"
-                            key={destination}
-                        />
-                    </div>
-                </CardContent>
-            </Card>
+                    <CardDescription>Here's what the AI came up with. You can edit the plan below before saving.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                    <Textarea
+                        value={editedPlan}
+                        onChange={(e) => setEditedPlan(e.target.value)}
+                        className="min-h-[400px] font-body text-sm"
+                        placeholder="Your generated plan will appear here. Edit it as you like."
+                    />
+                    </CardContent>
+                </Card>
+              </div>
+
+              <div className="space-y-6">
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="font-headline flex items-center gap-2">
+                            <Navigation /> Navigation & Maps
+                        </CardTitle>
+                        <CardDescription>Get directions and explore your destination.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex flex-col gap-3">
+                        <a href={`https://www.google.com/maps/search/?api=1&query=${encodedDestination}`} target="_blank" rel="noopener noreferrer">
+                          <Button className="w-full h-12 text-base bg-gradient-to-r from-blue-500 to-cyan-500 hover:from-blue-600 hover:to-cyan-600 rounded-lg">
+                            <Map className="mr-2"/> Open in Google Maps
+                          </Button>
+                        </a>
+                        <div className="grid grid-cols-2 gap-3">
+                           <a href={`https://www.google.com/maps/search/?api=1&query=${encodedDestination}+restaurants`} target="_blank" rel="noopener noreferrer"><Button variant="outline" className="w-full">Food Near Me</Button></a>
+                           <a href={`https://www.google.com/maps/search/?api=1&query=${encodedDestination}+hotels`} target="_blank" rel="noopener noreferrer"><Button variant="outline" className="w-full">Hotels Near Me</Button></a>
+                           <a href={`https://www.google.com/maps/search/?api=1&query=tourist+attractions+in+${encodedDestination}`} target="_blank" rel="noopener noreferrer"><Button variant="outline" className="w-full">Nearby Spots</Button></a>
+                           <a href={`https://www.google.com/maps/dir/?api=1&destination=${encodedDestination}`} target="_blank" rel="noopener noreferrer"><Button variant="outline" className="w-full">Start Navigation</Button></a>
+                        </div>
+                    </CardContent>
+                </Card>
+                <BookingShortcuts destination={destination} />
+              </div>
             </div>
         ) : (
             <div className="text-center text-muted-foreground p-8">Your result will appear here.</div>
@@ -537,5 +574,3 @@ export default function PlanPage() {
     </>
   );
 }
-
-    
