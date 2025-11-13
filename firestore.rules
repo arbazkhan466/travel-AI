@@ -40,7 +40,14 @@ service cloud.firestore {
     }
 
     match /posts/{postId} {
-      allow read: if get(/databases/$(database)/documents/users/$(resource.data.userId)).data.accountType == 'public' || request.auth.uid == resource.data.userId;
+      // Allow any authenticated user to list posts for the feed.
+      // Individual post reads are still protected by the get rule.
+      allow list: if request.auth != null;
+      
+      // Allow reading a single post if the author's account is public, or if you are the author.
+      allow get: if get(/databases/$(database)/documents/users/$(resource.data.userId)).data.accountType == 'public' || request.auth.uid == resource.data.userId;
+
+      // Allow creating a post if you are the author specified in the document.
       allow create: if request.auth.uid == request.resource.data.userId;
     }
   }
