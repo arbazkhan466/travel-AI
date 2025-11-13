@@ -13,6 +13,10 @@ service cloud.firestore {
       // Allow reading a single user's profile ('get') only if their account is public,
       // or if the person requesting is the owner.
       allow get: if resource.data.accountType == "public" || request.auth.uid == userId;
+
+      // Allow any authenticated user to list users for search/explore features.
+      // The 'get' rule above still protects individual private profiles from being read.
+      allow list: if request.auth != null;
       
       // Users can only write to their own document.
       allow write: if request.auth.uid == userId;
@@ -38,12 +42,6 @@ service cloud.firestore {
       match /friendRequests/{requestId} {
         allow read, write, delete: if request.auth != null && request.auth.uid == userId;
       }
-    }
-
-    // Allow any authenticated user to list users for search/explore features.
-    // The 'get' rule above still protects individual private profiles from being read.
-    match /users {
-      allow list: if request.auth != null;
     }
 
     // Rules for the top-level 'posts' collection
