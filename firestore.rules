@@ -26,6 +26,17 @@ service cloud.firestore {
         allow create: if request.auth.uid == userId;
         allow update, delete: if request.auth.uid == userId && resource.data.userId == userId;
       }
+
+      // Allow authenticated users to read the list of friends for any user.
+      // This is needed to check follow status on profile pages.
+      match /friends/{friendId} {
+        allow read: if request.auth != null;
+      }
+
+      // Allow users to manage their own friend requests.
+      match /friendRequests/{requestId} {
+        allow read, write, delete: if request.auth != null && request.auth.uid == userId;
+      }
     }
 
     match /posts/{postId} {
