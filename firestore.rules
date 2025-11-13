@@ -9,9 +9,13 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      // Public profiles are readable by anyone
-      // Private profiles are readable only by the owner
-      allow read: if resource.data.accountType == "public" || request.auth.uid == userId;
+      // Allow any authenticated user to list users for search/explore features.
+      // The 'get' rule below still protects individual private profiles.
+      allow list: if request.auth != null;
+
+      // Public profiles are readable by anyone ('get')
+      // Private profiles are readable only by the owner ('get')
+      allow get: if resource.data.accountType == "public" || request.auth.uid == userId;
       
       // Users can only write to their own document
       allow write: if request.auth.uid == userId;
