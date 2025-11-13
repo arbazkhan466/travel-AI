@@ -19,6 +19,7 @@ export type SuggestUsernameInput = z.infer<typeof SuggestUsernameInputSchema>;
 
 const SuggestUsernameOutputSchema = z.object({
   usernames: z.array(z.string()).describe("A list of 5 creative and unique username suggestions. The usernames must start with a letter and contain only letters, numbers, and underscores. They should be between 4 and 15 characters long."),
+  error: z.string().optional().describe("An error message if suggestions could not be generated."),
 });
 export type SuggestUsernameOutput = z.infer<typeof SuggestUsernameOutputSchema>;
 
@@ -56,20 +57,31 @@ const suggestUsernameFlow = ai.defineFlow(
     outputSchema: SuggestUsernameOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
-    if (!output) {
-      return { usernames: [] };
-    }
-    // Additional cleanup to ensure compliance
-    const cleanedUsernames = output.usernames.map(u => 
-        u.toLowerCase()
-         .replace(/\s+/g, '_')
-         .replace(/[^a-z0-9_]/g, '')
-         .substring(0, 15)
-    ).filter(u => /^[a-zA-Z][a-zA-Z0-9_]{3,14}$/.test(u));
+    try {
+      const {output} = await prompt(input);
+      if (!output || !output.usernames) {
+        return { usernames: [], error: "The AI model could not generate usernames. Please try again." };
+      }
+      // Additional cleanup to ensure compliance
+      const cleanedUsernames = output.usernames.map(u => 
+          u.toLowerCase()
+           .replace(/\s+/g, '_')
+           .replace(/[^a-z0-9_]/g, '')
+           .substring(0, 15)
+      ).filter(u => /^[a-zA-Z][a-zA-Z0-9_]{3,14}$/.test(u));
 
-    return { usernames: [...new Set(cleanedUsernames)] }; // Return unique usernames
+      return { usernames: [...new Set(cleanedUsernames)] }; // Return unique usernames
+    } catch (e: any) {
+        console.error(e);
+        let errorMessage = 'An unexpected error occurred while suggesting usernames.';
+        if (e.message) {
+            if (e.message.includes('429') || e.message.includes('resource has been exhausted')) {
+                errorMessage = 'The AI service is experiencing high demand. Please try again in a few moments.';
+            } else if (e.message.includes('503') || e.message.includes('Service Unavailable') || e.message.includes('overloaded')) {
+                errorMessage = 'The AI service is temporarily unavailable. Please try again in a few moments.';
+            }
+        }
+        return { usernames: [], error: errorMessage };
+    }
   }
 );
-
-    

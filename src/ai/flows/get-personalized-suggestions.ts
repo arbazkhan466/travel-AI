@@ -22,6 +22,7 @@ export type GetPersonalizedSuggestionsInput = z.infer<typeof GetPersonalizedSugg
 
 const GetPersonalizedSuggestionsOutputSchema = z.object({
   suggestions: z.array(SuggestionSchema).describe("A list of 3 personalized travel suggestions. If you cannot generate suggestions, return an empty array."),
+  error: z.string().optional().describe("An error message if suggestions could not be generated."),
 });
 export type GetPersonalizedSuggestionsOutput = z.infer<typeof GetPersonalizedSuggestionsOutputSchema>;
 
@@ -59,12 +60,23 @@ const getPersonalizedSuggestionsFlow = ai.defineFlow(
     outputSchema: GetPersonalizedSuggestionsOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
-    if (!output) {
-      return { suggestions: [] };
+    try {
+      const {output} = await prompt(input);
+      if (!output) {
+        return { suggestions: [], error: "The AI model could not generate suggestions. Please try again." };
+      }
+      return output;
+    } catch (e: any) {
+      console.error(e);
+      let errorMessage = 'An unexpected error occurred while getting suggestions.';
+      if (e.message) {
+        if (e.message.includes('429') || e.message.includes('resource has been exhausted')) {
+          errorMessage = 'The AI service is experiencing high demand. Please try again in a few moments.';
+        } else if (e.message.includes('503') || e.message.includes('Service Unavailable') || e.message.includes('overloaded')) {
+          errorMessage = 'The AI service is temporarily unavailable. Please try again in a few moments.';
+        }
+      }
+      return { suggestions: [], error: errorMessage };
     }
-    return output;
   }
 );
-
-

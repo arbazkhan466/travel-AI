@@ -40,12 +40,25 @@ const planTripWithVoiceCommandsFlow = ai.defineFlow(
     outputSchema: PlanTripWithVoiceCommandsOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
-    if (!output) {
-      return {
-        itinerary: 'The AI model could not understand your voice command. Please try again.',
-      };
+    try {
+      const {output} = await prompt(input);
+      if (!output) {
+        return {
+          itinerary: 'The AI model could not understand your voice command. Please try again.',
+        };
+      }
+      return output;
+    } catch (e: any) {
+      console.error(e);
+      if (e.message) {
+        if (e.message.includes('429') || e.message.includes('resource has been exhausted')) {
+           return { itinerary: "The AI service is experiencing high demand. Please try again in a few moments." };
+        }
+        if (e.message.includes('503') || e.message.includes('Service Unavailable') || e.message.includes('overloaded')) {
+            return { itinerary: "The AI service is temporarily unavailable or overloaded. Please try again in a few moments." };
+        }
+      }
+      return { itinerary: "An unexpected error occurred while processing your command. Please try again." };
     }
-    return output;
   }
 );

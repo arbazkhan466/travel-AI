@@ -57,12 +57,25 @@ const generatePostCaptionFlow = ai.defineFlow(
     outputSchema: GeneratePostCaptionOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
-    if (!output) {
-      return {
-        caption: 'Could not generate a caption for this image. Please try again.',
-      };
+    try {
+      const {output} = await prompt(input);
+      if (!output) {
+        return {
+          caption: 'Could not generate a caption for this image. Please try again.',
+        };
+      }
+      return output;
+    } catch (e: any) {
+      console.error(e);
+      if (e.message) {
+        if (e.message.includes('429') || e.message.includes('resource has been exhausted')) {
+           return { caption: "The AI service is experiencing high demand. Please try again in a few moments." };
+        }
+        if (e.message.includes('503') || e.message.includes('Service Unavailable') || e.message.includes('overloaded')) {
+            return { caption: "The AI service is temporarily unavailable or overloaded. Please try again in a few moments." };
+        }
+      }
+      return { caption: "An unexpected error occurred while generating the caption. Please try again." };
     }
-    return output;
   }
 );

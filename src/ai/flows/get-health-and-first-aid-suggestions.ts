@@ -29,10 +29,10 @@ export type HealthAndFirstAidSuggestionsInput = z.infer<
 const HealthAndFirstAidSuggestionsOutputSchema = z.object({
   nearbyHospitals: z
     .array(z.string())
-    .describe('A list of nearby hospitals and their contact information.'),
+    .describe('A list of nearby hospitals and their contact information. If you cannot find any, return an empty array.'),
   firstAidTips: z
     .string()
-    .describe('First aid tips based on the user\'s location and health condition.'),
+    .describe('First aid tips based on the user\'s location and health condition. If you cannot generate tips, return an error message.'),
 });
 export type HealthAndFirstAidSuggestionsOutput = z.infer<
   typeof HealthAndFirstAidSuggestionsOutputSchema
@@ -65,7 +65,26 @@ const getHealthAndFirstAidSuggestionsFlow = ai.defineFlow(
     outputSchema: HealthAndFirstAidSuggestionsOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
-    return output!;
+    try {
+      const {output} = await prompt(input);
+      if (!output) {
+        return {
+          nearbyHospitals: [],
+          firstAidTips: 'The AI model could not generate health suggestions. Please try again.',
+        };
+      }
+      return output;
+    } catch (e: any) {
+      console.error(e);
+      let errorMessage = 'An unexpected error occurred. Please try again.';
+      if (e.message) {
+        if (e.message.includes('429') || e.message.includes('resource has been exhausted')) {
+          errorMessage = 'The AI service is experiencing high demand. Please try again in a few moments.';
+        } else if (e.message.includes('503') || e.message.includes('Service Unavailable') || e.message.includes('overloaded')) {
+          errorMessage = 'The AI service is temporarily unavailable or overloaded. Please try again in a few moments.';
+        }
+      }
+      return { nearbyHospitals: [], firstAidTips: errorMessage };
+    }
   }
 );
